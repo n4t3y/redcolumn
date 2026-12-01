@@ -1,0 +1,39 @@
+# Fork only (lives on the `custom` branch, never sent to the main project).
+# Pulls the main project's master into this fork and re-integrates every change/* branch.
+# See FORK.md and .github/fork/sync.sh.
+name: Fork sync
+
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: fork-sync
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  sync:
+    if: github.repository != 'ColbyGallagher/redcolumn'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: custom
+          fetch-depth: 0
+          # SYNC_TOKEN (optional) is needed only when upstream changes .github/workflows.
+          token: ${{ secrets.SYNC_TOKEN || github.token }}
+
+      - name: Sync
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UPSTREAM_REPO: ColbyGallagher/redcolumn
+          BASE_BRANCH: master
+          INTEGRATION_BRANCH: custom
+          CHANGE_PREFIX: change/
+        run: bash .github/fork/sync.sh

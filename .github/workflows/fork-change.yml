@@ -1,0 +1,104 @@
+# Fork only (lives on the `custom` branch, never sent to the main project).
+# - An issue labelled fork-change gets its own branch, change/<issue>-<title>, cut from master.
+# - Labelling it ready-for-upstream checks the branch and posts the link to open a PR upstream.
+# See FORK.md.
+name: Fork change
+
+on:
+  issues:
+    types: [opened, labeled]
+
+concurrency:
+  group: fork-change-${{ github.event.issue.number }}
+
+permissions:
+  contents: write
+  issues: write
+
+env:
+  UPSTREAM_REPO: ColbyGallagher/redcolumn
+  BASE_BRANCH: master
+  CHANGE_PREFIX: change/
+
+jobs:
+  branch:
+    if: >-
+      github.repository != 'ColbyGallagher/redcolumn' &&
+      contains(github.event.issue.labels.*.name, 'fork-change') &&
+      (github.event.action == 'opened' || github.event.label.name == 'fork-change')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Create change branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.issue.number }}
+          TITLE: ${{ github.event.issue.title }}
+        run: |
+          set -euo pipefail
+          existing=$(gh api "repos/$REPO/git/matching-refs/heads/${CHANGE_PREFIX}${NUMBER}-" --jq '.[0].ref // empty')
+          if [ -n "$existing" ]; then
+            echo "Branch already exists: $existing"; exit 0
+          fi
+          slug=$(printf '%s' "$TITLE" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-+//' | cut -c1-40 | sed -E 's/-+$//')
+          branch="${CHANGE_PREFIX}${NUMBER}-${slug:-change}"
+          sha=$(gh api "repos/$REPO/git/ref/heads/$BASE_BRANCH" --jq .object.sha)
+          gh api "repos/$REPO/git/refs" -f ref="refs/heads/$branch" -f sha="$sha" > /dev/null
+          gh issue comment "$NUMBER" --repo "$REPO" --body "Branch created: [\`$branch\`](https://github.com/$REPO/tree/$branch), from \`$BASE_BRANCH\` (an exact copy of the main project).
+
+          \`\`\`bash
+          git fetch origin
+          git switch $branch
+          \`\`\`
+          Make only this change on it, link commits to this issue with \`Refs #$NUMBER\`, and push. The next fork sync merges it into \`custom\` and keeps it up to date with the main project. Run the **Fork sync** workflow to do that now.
+
+          When it is ready to send back, add the \`ready-for-upstream\` label."
+
+  upstream:
+    if: >-
+      github.repository != 'ColbyGallagher/redcolumn' &&
+      github.event.action == 'labeled' && github.event.label.name == 'ready-for-upstream'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check branch and post PR link
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          OWNER: ${{ github.repository_owner }}
+          NUMBER: ${{ github.event.issue.number }}
+          TITLE: ${{ github.event.issue.title }}
+        run: |
+          set -euo pipefail
+          branch=$(gh api "repos/$REPO/git/matching-refs/heads/${CHANGE_PREFIX}${NUMBER}-" --jq '.[0].ref // empty')
+          branch="${branch#refs/heads/}"
+          if [ -z "$branch" ]; then
+            gh issue comment "$NUMBER" --repo "$REPO" --body "No \`${CHANGE_PREFIX}${NUMBER}-…\` branch found for this issue, so there is nothing to send upstream yet. Add the \`fork-change\` label to create one."
+            gh issue edit "$NUMBER" --repo "$REPO" --remove-label ready-for-upstream
+            exit 0
+          fi
+          head="$OWNER:$branch"
+          cmp=$(gh api "repos/$UPSTREAM_REPO/compare/$BASE_BRANCH...$head" --jq '"\(.ahead_by) \(.behind_by) \(.files | length)"')
+          read -r ahead behind files <<< "$cmp"
+          if [ "$ahead" = 0 ]; then
+            status="⚠️ \`$branch\` has no commits that the main project lacks. Either nothing was pushed yet, or the change is already upstream."
+          elif [ "$behind" != 0 ]; then
+            status="⚠️ \`$branch\` is $behind commit(s) behind the main project's \`$BASE_BRANCH\`. Run **Fork sync** (or merge \`upstream/$BASE_BRANCH\` into it) first, then remove and re-add this label."
+          else
+            status="✅ \`$branch\` is up to date with the main project: $ahead commit(s), $files file(s) changed."
+          fi
+          title_q=$(jq -rn --arg t "$TITLE" '$t|@uri')
+          url="https://github.com/$UPSTREAM_REPO/compare/$BASE_BRANCH...$head?expand=1&title=$title_q"
+          gh issue comment "$NUMBER" --repo "$REPO" --body "$status
+
+          **[Open the pull request to $UPSTREAM_REPO]($url)** (it opens prefilled, as a draft is best).
+
+          Before you submit, the main project asks for ([CONTRIBUTING.md](https://github.com/$UPSTREAM_REPO/blob/$BASE_BRANCH/CONTRIBUTING.md), [AGENTS.md](https://github.com/$UPSTREAM_REPO/blob/$BASE_BRANCH/AGENTS.md)):
+          - [ ] Anything larger than a small fix has an agreed issue in $UPSTREAM_REPO first (copy this issue's text there); link it in the PR.
+          - [ ] Changes to \`.github/\`, dependencies, desktop IPC/security or the saved-file format were approved by the maintainer first.
+          - [ ] \`pnpm verify:fast\` passes, plus \`pnpm e2e:web\` for anything you can see; tests for bug fixes and new behaviour.
+          - [ ] The PR template is filled in (what you tried by hand, screenshots, tests). Say if AI helped write it.
+          - [ ] No client drawings, project names or people's names anywhere, including commit messages.
+
+          After the main project merges it, close this issue. The next sync then brings the change back through \`$BASE_BRANCH\`, and you can delete \`$branch\`."

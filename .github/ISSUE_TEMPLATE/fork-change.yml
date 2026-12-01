@@ -1,0 +1,52 @@
+name: Fork change
+description: A change for this fork. Gets its own branch, and can later be sent to the main project.
+labels: [fork-change]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        One change per issue. Opening it creates a `change/<number>-<title>` branch from `master`.
+        The fields match the main project's *Contributor-ready task* template, so the text can be
+        copied straight into an issue there.
+  - type: textarea
+    id: goal
+    attributes:
+      label: What and why
+      description: The change, and the problem it solves for users.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: A list of things that must be true when it is done, each one checkable.
+      placeholder: |
+        - [ ] Choosing Markup > Foo on a selected cloud does ...
+        - [ ] Unit test in packages/<area>; e2e test if it adds a command
+    validations:
+      required: true
+  - type: textarea
+    id: where
+    attributes:
+      label: Where the code is
+      description: Files or packages to start from (see AGENTS.md), and anything out of scope.
+  - type: textarea
+    id: tests
+    attributes:
+      label: How to test it
+      description: Unit tests, e2e tests, and what to try by hand.
+  - type: dropdown
+    id: upstream
+    attributes:
+      label: Send to the main project?
+      options:
+        - Yes, when it is ready
+        - Maybe, decide later
+        - No, this fork only
+    validations:
+      required: true
+  - type: input
+    id: upstream-issue
+    attributes:
+      label: Issue in the main project
+      description: Link it once one exists (needed before a PR for anything beyond a small fix).

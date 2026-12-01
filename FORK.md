@@ -1,0 +1,97 @@
+# How this fork works
+
+This is a personal fork of [ColbyGallagher/redcolumn](https://github.com/ColbyGallagher/redcolumn)
+(the *main project*). It keeps my own changes on top of the main project, takes in the main project's
+updates automatically, and keeps each change ready to send back as its own pull request.
+
+This file and the `fork-*` workflows exist only on the `custom` branch. They are never part of a
+change sent upstream.
+
+## Branches
+
+| Branch | What it is | Edit it? |
+|---|---|---|
+| `master` | An exact copy of the main project's `master`. | Never. The sync overwrites it. |
+| `change/<issue>-<title>` | One change, started from `master`. One per issue. | Yes: this is where you work. |
+| `custom` | `master` + every `change/*` branch merged together. The default branch: the version to run and use. | Only to fix a merge conflict. |
+
+Each change starts from the main project's code, not from `custom`. That keeps each change on its
+own: a pull request to the main project contains only that change, not your other changes.
+
+## Making a change
+
+1. **Open an issue** with the *Fork change* template (Issues → New issue). Describe one change.
+2. The **Fork change** workflow creates `change/<number>-<title>` from `master` and comments with
+   the branch name.
+3. Work on that branch, and only on that change:
+   ```bash
+   git fetch origin
+   git switch change/12-bigger-snap-radius
+   # edit, test (pnpm verify:fast), commit with "Refs #12"
+   git push
+   ```
+4. The **Fork sync** workflow merges it into `custom`. It runs every 6 hours. To run it right away,
+   use Actions → Fork sync → Run workflow, or:
+   ```bash
+   gh workflow run fork-sync.yml
+   ```
+
+If one change needs another change first, say so in the issue and send them upstream in that order.
+
+## When the main project updates
+
+**Fork sync** runs every 6 hours:
+
+1. It fast-forwards `master` to the main project's `master`.
+2. It merges `master` into every `change/*` branch, so each one stays up to date for a PR.
+3. It merges `master` and every `change/*` branch into `custom`.
+
+If a merge conflicts, it is skipped, never forced, and everything else is still synced. An issue
+labelled **sync-conflict** names the branch, the files and the commands to fix it. After you push
+the fix, the next sync closes that issue.
+
+To fix a conflict on your computer you need the main project as a remote, once:
+
+```bash
+git remote add upstream https://github.com/ColbyGallagher/redcolumn.git
+```
+
+## Sending a change back to the main project
+
+1. Add the **ready-for-upstream** label to the change's issue.
+2. The workflow checks that the branch is up to date with the main project and has commits, then
+   comments with a link that opens a pull request to the main project, plus the main project's
+   checklist.
+3. Read [CONTRIBUTING.md](CONTRIBUTING.md) first. Anything bigger than a small fix needs an agreed issue in the
+   main project before the PR. The *Fork change* issue has the same fields as the main project's
+   template, so you can copy it across.
+4. After the main project merges it, close the fork issue and delete the `change/*` branch. The
+   change comes back to you through `master`.
+
+To **drop** a change you no longer want, delete its branch, then revert its merge on `custom`:
+
+```bash
+git switch custom
+git pull
+git revert -m 1 <merge commit>
+git push
+```
+
+## Labels
+
+| Label | Meaning |
+|---|---|
+| `fork-change` | An issue for one change. Creates its branch. |
+| `ready-for-upstream` | The change is ready to send to the main project. |
+| `sync-conflict` | Opened by the sync when a merge needs a person. |
+| `upstreamed` | Merged by the main project (set by hand). |
+
+## One-time setup
+
+- **Actions** must be enabled on the fork (Actions tab → enable). You can disable the upstream
+  *Scorecard* workflow there; it is meant for the main repository.
+- **Workflow file updates**: the built-in token cannot push commits that change `.github/workflows`.
+  When the main project changes its workflows, the sync opens a *Sync push refused* issue. To let it
+  handle those itself, create a fine-grained personal access token for this repository only, with
+  **Contents: read and write** and **Workflows: read and write**. Save it as the repository secret
+  `SYNC_TOKEN` (Settings → Secrets and variables → Actions).
