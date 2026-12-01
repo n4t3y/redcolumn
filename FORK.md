@@ -40,7 +40,7 @@ If one change needs another change first, say so in the issue and send them upst
 
 ## When the main project updates
 
-**Fork sync** runs every 6 hours:
+**Fork sync** runs every 6 hours, and after every push to `custom`:
 
 1. It fast-forwards `master` to the main project's `master`.
 2. It merges `master` into every `change/*` branch, so each one stays up to date for a PR.
