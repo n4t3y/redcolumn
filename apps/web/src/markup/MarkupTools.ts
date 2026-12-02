@@ -78,8 +78,10 @@ import {
   type Geometry,
   type Alignment,
   type Axis,
+  threadReplies,
+  type LinkFacet,
   type Markup,
-  type MarkupStore,
+  type MarkupDocument,
   type MarkupStyle,
   type MarkupType,
   type Point,
@@ -137,6 +139,7 @@ import {
 } from '@nb/markup';
 import { arcPoints, arcSplit, bulgeThrough, bulgeThroughPoint, smoothBulgesAt, dynamicFill, expandArcs, formatLength, METERS_PER_UNIT, parseLength, pageLengthFor, pathLength, realLengthAlong, SnapIndex, betterSnap, track, type ManualQuantity, type Slope, type Snap, type SnapKind, type Tracked, type TrackPathKind, type TrackPoint } from '@nb/measure';
 import { vectorPictures } from './vectorPictures';
+import { hasReplyFacet } from '../review/facets';
 import { gridSpacingPoints, settings } from '../settings/settings';
 import type { PagePoint, TileViewer, ViewerOverlay } from '../viewer/TileViewer';
 import { applyAffine, type Affine } from '../viewer/affine';
@@ -440,6 +443,8 @@ export interface ToolsState {
   connectorRoute: 'elbow' | 'straight';
   /** PDF text the user selected by dragging over it: it stays highlighted until they copy it, mark it or click away. */
   textSelection: { text: string; pageIndex: number } | null;
+  /** The active layer in the Layers panel: every new markup adopts it unless overridden on the tool. */
+  activeLayer: string | null;
 }
 
 /** Where a 3-point arc is: off, or armed and waiting for its middle or end click (see `MarkupTools.toggleArc`). */
@@ -623,7 +628,7 @@ function clickSpec(tool: Tool): { min: number; fixed?: number; closes?: boolean 
  * so each gesture is a single undo step and a single sync update.
  */
 export class MarkupTools implements ViewerOverlay {
-  private store: MarkupStore | null = null;
+  private store: (MarkupDocument & LinkFacet) | null = null;
   private unsubscribe: (() => void) | null = null;
   private gesture: Gesture | null = null;
   /** Transient live-preview style patch while hovering options in a style dropdown (never committed to the store). */
@@ -638,7 +643,7 @@ export class MarkupTools implements ViewerOverlay {
   private viewListeners = new Set<() => void>();
   /** Markup layers drawn faintly (the Layers Dial in Fade mode). */
   private fadedLayers: ReadonlySet<string> = new Set();
-  private state: ToolsState = { tool: 'select', selected: new Set(), styles: loadToolStyles(), snap: settings.get().snapToGeometry, measuring: false, arc: 'off', showLinks: settings.get().showHyperlinks, preset: null, toolFields: {}, painterSource: null, fillAs: 'area', sketch: null, tableCells: null, cad: null, flowShape: 'process', connectorRoute: 'elbow', textSelection: null };
+  private state: ToolsState = { tool: 'select', selected: new Set(), styles: loadToolStyles(), snap: settings.get().snapToGeometry, measuring: false, arc: 'off', showLinks: settings.get().showHyperlinks, preset: null, toolFields: {}, painterSource: null, fillAs: 'area', sketch: null, tableCells: null, cad: null, flowShape: 'process', connectorRoute: 'elbow', textSelection: null, activeLayer: null };
   /** The lines of the selected PDF text (see `ToolsState.textSelection`). */
   private pickedText: Markup | null = null;
   /** Where a Tool Library copy would land, previewed under the pointer. */
@@ -872,7 +877,7 @@ export class MarkupTools implements ViewerOverlay {
     this.refreshSketch();
   }
 
-  setStore(store: MarkupStore | null) {
+  setStore(store: (MarkupDocument & LinkFacet) | null) {
     this.unsubscribe?.();
     this.store = store;
     this.setGesture(null);
@@ -1095,6 +1100,13 @@ export class MarkupTools implements ViewerOverlay {
   setHiddenLayers(layers: ReadonlySet<string>) {
     this.hiddenLayers = layers;
     this.viewChanged();
+  }
+
+  /** Sets the active layer that new markups adopt automatically (null for none). */
+  setActiveLayer(layer: string | null) {
+    const next = layer || null;
+    if (this.state.activeLayer === next) return;
+    this.setState({ activeLayer: next });
   }
 
   /**
@@ -1524,7 +1536,7 @@ export class MarkupTools implements ViewerOverlay {
   }
 
   /** Whether these tools are editing this drawing (the one on screen in their pane). */
-  owns(store: MarkupStore): boolean {
+  owns(store: MarkupDocument): boolean {
     return this.store === store;
   }
 
@@ -1978,28 +1990,61 @@ export class MarkupTools implements ViewerOverlay {
     // Pasted connectors join the pasted copies of their shapes.
     const copyOf = new Map(markups.map((m, i) => [m.id, ids[i]!]));
     markups = relinkCopies(markups, copyOf);
+    // On a server a reply is a response of its own, so a pasted markup's replies are made as new ones
+    // after it, in the same step (the preference Bring replies when pasting markups). Off, the markup
+    // is added as it was copied, and the document says its replies are not copied.
+    const store = this.store;
+    const replyStore = hasReplyFacet(store) && settings.get().pasteReplies ? store : null;
+    const replying = replyStore !== null && markups.some((m) => m.replies?.length);
     this.store.checkpoint();
-    markups.forEach((m, i) => {
-      const id = ids[i]!;
-      // Pasted groups stay grouped, as new groups of their own.
-      const groupId = m.groupId ? (groups.get(m.groupId) ?? groups.set(m.groupId, crypto.randomUUID()).get(m.groupId)!) : undefined;
-      this.store!.add({
-        ...structuredClone(m),
-        id,
-        pageIndex,
-        groupId,
-        locked: undefined,
-        // A copy is a plain markup: the 3D issue stays shown by the original.
-        bcf: undefined,
-        // Preferences › Markup › Retain Layer Information when copying Markups.
-        layer: settings.get().retainLayerOnCopy ? m.layer : undefined,
-        ...moved(m, dx, dy),
-        status: 'none',
-        author: this.options.author(),
-        createdAt: now + i,
-        modifiedAt: now + i,
+    const pasteAll = () => {
+      markups.forEach((m, i) => {
+        const id = ids[i]!;
+        // Pasted groups stay grouped, as new groups of their own.
+        const groupId = m.groupId ? (groups.get(m.groupId) ?? groups.set(m.groupId, crypto.randomUUID()).get(m.groupId)!) : undefined;
+        this.store!.add({
+          ...structuredClone(m),
+          id,
+          ...(replyStore ? { replies: undefined } : {}),
+          pageIndex,
+          groupId,
+          locked: undefined,
+          // A copy is a plain markup: the 3D issue stays shown by the original.
+          bcf: undefined,
+          // Preferences › Markup › Retain Layer Information when copying Markups.
+          layer: settings.get().retainLayerOnCopy ? m.layer : (this.state.activeLayer ?? undefined),
+          ...moved(m, dx, dy),
+          status: 'none',
+          author: this.options.author(),
+          createdAt: now + i,
+          modifiedAt: now + i,
+        });
       });
-    });
+      // Markups of one group (or sharing an issue) each carry that issue's whole thread: it is copied once,
+      // in thread order, onto the first of them that carries it. Every pasted markup is in before any reply,
+      // so a group's new issue is raised for all of them.
+      const copyId = new Map<string, string>();
+      let order = markups.length;
+      markups.forEach((m, i) => {
+        if (!replyStore || !m.replies?.length) return;
+        const fresh = m.replies.filter((r) => !copyId.has(r.id));
+        for (const r of fresh) copyId.set(r.id, crypto.randomUUID());
+        const isFresh = new Set(fresh.map((r) => r.id));
+        // The thread's order puts a reply after the one it answers; each gets a new id, and what it said.
+        threadReplies(m.replies).forEach(({ reply }) => {
+          if (!isFresh.has(reply.id)) return;
+          replyStore.addReply(ids[i]!, {
+            id: copyId.get(reply.id)!,
+            author: this.options.author(),
+            text: reply.text,
+            createdAt: now + order++,
+            ...(reply.parentId && copyId.has(reply.parentId) ? { parentId: copyId.get(reply.parentId) } : {}),
+          });
+        });
+      });
+    };
+    if (replying) store.batch(pasteAll);
+    else pasteAll();
     this.setTool('select');
     this.select(ids);
   }
@@ -2161,7 +2206,7 @@ export class MarkupTools implements ViewerOverlay {
   }
 
   /** Keeps a resumed markup's gesture in step with the store (undo takes points off; deleting it ends the resume). */
-  private syncResumed(store: MarkupStore) {
+  private syncResumed(store: MarkupDocument & LinkFacet) {
     const g = this.gesture;
     if (g?.kind !== 'multi' || !g.resume) return;
     const m = store.get(g.resume.id);
@@ -4437,9 +4482,10 @@ export class MarkupTools implements ViewerOverlay {
     return Object.assign(markup, this.toolFieldsFor(markup, preset));
   }
 
-  /** The Subject, Label, Layer and slope the active tool gives a markup it places: the armed preset's, then the ribbon's edits. */
+  /** The Subject, Label, Layer and slope the active tool gives a markup it places: the active layer, the armed preset's, then the ribbon's edits. */
   private toolFieldsFor(m: Pick<Markup, 'type'>, preset: Pick<ToolPreset, 'label' | 'layer' | 'slope'> | null | undefined): Partial<Markup> {
-    return toolFieldsPatch(m, { ...(preset?.label ? { label: preset.label } : {}), ...(preset?.layer ? { layer: preset.layer } : {}), ...(preset?.slope ? { slope: preset.slope } : {}), ...(this.state.toolFields ?? {}) });
+    const layer = this.state.activeLayer ?? preset?.layer;
+    return toolFieldsPatch(m, { ...(preset?.label ? { label: preset.label } : {}), ...(layer ? { layer } : {}), ...(preset?.slope ? { slope: preset.slope } : {}), ...(this.state.toolFields ?? {}) });
   }
 
   /**
@@ -5089,7 +5135,7 @@ export class MarkupTools implements ViewerOverlay {
   }
 
   /** A CAD edit made as one undo step, then the tool carries on (`again`) or hands back to Select. */
-  private commitCad(store: MarkupStore, c: CadSession, done: CadChanges, r: { select: string[]; again: boolean; picks?: CadPick[] }) {
+  private commitCad(store: MarkupDocument & LinkFacet, c: CadSession, done: CadChanges, r: { select: string[]; again: boolean; picks?: CadPick[] }) {
     const { update, add, remove } = done;
     store.checkpoint();
     store.batch(() => {
@@ -5119,7 +5165,7 @@ export class MarkupTools implements ViewerOverlay {
    * turned over (a delete, a drag, an undo, someone else's edit), or the tool was put down, nothing is
    * made.
    */
-  private async commitMirroredPictures(store: MarkupStore, c: CadSession, done: CadChanges, r: { select: string[]; again: boolean; picks?: CadPick[] }, sources: readonly string[]) {
+  private async commitMirroredPictures(store: MarkupDocument & LinkFacet, c: CadSession, done: CadChanges, r: { select: string[]; again: boolean; picks?: CadPick[] }, sources: readonly string[]) {
     const patches = new Map(done.update);
     const added = new Map(done.add.map((m) => [m.id, m]));
     // What the mirrored markups looked like when the mirror was worked out: the selection it was worked
