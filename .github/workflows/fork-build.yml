@@ -18,6 +18,8 @@ concurrency:
 
 permissions:
   contents: read
+  # Only to report a failed build as an issue, with the end of its log.
+  issues: write
 
 jobs:
   windows:
@@ -52,15 +54,17 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          pnpm exec tsc -p .
-          node scripts/fetch-assistant-node.mjs
-          node scripts/fetch-search-models.mjs
-          pnpm exec electron-builder --win --publish never \
-            -c.appId=app.redcolumn.desktop.custom \
-            "-c.productName=redcolumn custom" \
-            "-c.extraMetadata.productName=redcolumn custom" \
-            -c.nsis.artifactName=redcolumn-custom-Setup.exe \
-            "-c.publish.owner=$OWNER"
+          {
+            pnpm exec tsc -p .
+            node scripts/fetch-assistant-node.mjs
+            node scripts/fetch-search-models.mjs
+            pnpm exec electron-builder --win --publish never \
+              -c.appId=app.redcolumn.desktop.custom \
+              "-c.productName=redcolumn custom" \
+              "-c.extraMetadata.productName=redcolumn custom" \
+              -c.nsis.artifactName=redcolumn-custom-Setup.exe \
+              "-c.publish.owner=$OWNER"
+          } 2>&1 | tee "$RUNNER_TEMP/package.log"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -68,3 +72,27 @@ jobs:
           path: apps/desktop/release/redcolumn-custom-Setup.exe
           if-no-files-found: error
           retention-days: 30
+
+      - name: Report a failed build
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        shell: bash
+        run: |
+          log="$RUNNER_TEMP/package.log"
+          {
+            echo "The Windows installer build of \`custom\` failed: $RUN_URL"
+            echo
+            echo "Last lines of the packaging log:"
+            echo '```'
+            if [ -f "$log" ]; then tail -n 80 "$log"; else echo "(it failed before packaging started: see the run)"; fi
+            echo '```'
+          } > "$RUNNER_TEMP/body.md"
+          title="Fork build failed"
+          number=$(gh issue list --state open --search "\"$title\" in:title" --json number,title --jq ".[] | select(.title == \"$title\") | .number" | head -n1)
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --body-file "$RUNNER_TEMP/body.md"
+          else
+            gh issue create --title "$title" --label sync-conflict --body-file "$RUNNER_TEMP/body.md"
+          fi
