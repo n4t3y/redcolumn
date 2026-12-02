@@ -1,0 +1,60 @@
+# Fork only (lives on the `custom` branch, never sent to the main project).
+# Builds a Windows installer of `custom` (the main project plus every change/* branch) to try out.
+# Download it from the run's page: Actions → Fork build → the latest run → Artifacts.
+#
+# It installs as a separate app, "redcolumn custom", beside the official redcolumn: its own entry
+# in Apps, its own settings and recent files. It never updates itself from the main project's
+# releases (that would replace your changes); the update check looks at this fork, which has none.
+name: Fork build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [custom]
+
+concurrency:
+  group: fork-build
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    if: github.repository != 'ColbyGallagher/redcolumn'
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: custom
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Package installer
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+          OWNER: ${{ github.repository_owner }}
+        shell: bash
+        run: >-
+          pnpm --filter @nb/desktop run package
+          -c.appId=app.redcolumn.desktop.custom
+          "-c.productName=redcolumn custom"
+          "-c.extraMetadata.productName=redcolumn custom"
+          -c.nsis.artifactName=redcolumn-custom-Setup.exe
+          -c.publish.owner="$OWNER"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: redcolumn-custom-Setup-${{ github.run_number }}
+          path: apps/desktop/release/redcolumn-custom-Setup.exe
+          if-no-files-found: error
+          retention-days: 30

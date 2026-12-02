@@ -38,6 +38,19 @@ own: a pull request to the main project contains only that change, not your othe
 
 If one change needs another change first, say so in the issue and send them upstream in that order.
 
+## Trying out your version (Windows)
+
+The **Fork build** workflow builds a Windows installer of `custom` after every push to it. It takes
+about 15–20 minutes. To build one now: Actions → Fork build → Run workflow.
+
+1. Actions → **Fork build** → the latest green run → **Artifacts** → download
+   `redcolumn-custom-Setup-<number>`. It is a zip with `redcolumn-custom-Setup.exe` inside.
+2. Run the installer. It is unsigned, so Windows SmartScreen warns: **More info → Run anyway**.
+
+It installs as **redcolumn custom**, a separate app beside the official redcolumn, with its own
+settings and recent files. It never updates itself from the main project, which would replace your
+changes. To update it, install a newer build over it. Artifacts are kept for 30 days.
+
 ## When the main project updates
 
 **Fork sync** runs every 6 hours, and after every push to `custom`:
