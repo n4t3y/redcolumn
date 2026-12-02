@@ -56,8 +56,9 @@ jobs:
           set -euo pipefail
           {
             pnpm exec tsc -p .
-            node scripts/fetch-assistant-node.mjs
-            node scripts/fetch-search-models.mjs
+            # Windows' own tar (bsdtar) unpacks the Node zip; Git Bash's GNU tar cannot read zips.
+            PATH="/c/Windows/System32:$PATH" node scripts/fetch-assistant-node.mjs
+            PATH="/c/Windows/System32:$PATH" node scripts/fetch-search-models.mjs
             pnpm exec electron-builder --win --publish never \
               -c.appId=app.redcolumn.desktop.custom \
               "-c.productName=redcolumn custom" \
