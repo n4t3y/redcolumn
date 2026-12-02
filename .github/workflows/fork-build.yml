@@ -39,18 +39,28 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
+      # The steps of apps/desktop's `package` script, run one by one: pnpm runs a script through
+      # cmd.exe on Windows, which would split "redcolumn custom" if it were passed to the script.
+      - name: Build the web app
+        run: pnpm --filter @nb/web build
+
       - name: Package installer
+        working-directory: apps/desktop
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
           OWNER: ${{ github.repository_owner }}
         shell: bash
-        run: >-
-          pnpm --filter @nb/desktop run package
-          -c.appId=app.redcolumn.desktop.custom
-          "-c.productName=redcolumn custom"
-          "-c.extraMetadata.productName=redcolumn custom"
-          -c.nsis.artifactName=redcolumn-custom-Setup.exe
-          -c.publish.owner="$OWNER"
+        run: |
+          set -euo pipefail
+          pnpm exec tsc -p .
+          node scripts/fetch-assistant-node.mjs
+          node scripts/fetch-search-models.mjs
+          pnpm exec electron-builder --win --publish never \
+            -c.appId=app.redcolumn.desktop.custom \
+            "-c.productName=redcolumn custom" \
+            "-c.extraMetadata.productName=redcolumn custom" \
+            -c.nsis.artifactName=redcolumn-custom-Setup.exe \
+            "-c.publish.owner=$OWNER"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
