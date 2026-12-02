@@ -12485,6 +12485,10 @@ msgid "Page Number"
 msgstr "Numéro de page"
 
 #: apps/web/src/components/PreferencesDialog.tsx
+msgid "Page Strip Size"
+msgstr ""
+
+#: apps/web/src/components/PreferencesDialog.tsx
 msgid "Pan Sensitivity"
 msgstr "Sensibilité du panoramique"
 
@@ -12947,6 +12951,10 @@ msgstr "Le milieu des marquages fermés : rectangles, polygones et surfaces"
 #: apps/web/src/components/PreferencesDialog.tsx
 msgid "The new language and number format apply when redcolumn restarts."
 msgstr "La nouvelle langue et le nouveau format des nombres s’appliquent au redémarrage de redcolumn."
+
+#: apps/web/src/components/PreferencesDialog.tsx
+msgid "The strip under the drawing (zoom, page layout and page arrows): larger buttons are easier to click"
+msgstr ""
 
 #: apps/web/src/components/PreferencesDialog.tsx
 msgid "The top, bottom, left and right of circles, arcs and ellipses"

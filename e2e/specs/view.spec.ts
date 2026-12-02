@@ -753,3 +753,47 @@ test.describe('view', () => {
     expect(app.errors).toEqual([]);
   });
 });
+
+test.describe('Page Strip Size', () => {
+  // A full HD window, so the strip has room for its layout icons at 150% instead of folding them away.
+  test.use({ viewport: { width: 1920, height: 1080 } });
+
+  test.beforeEach(async ({ app }) => {
+    await app.open('plan.pdf');
+  });
+
+  test('scales the strip, its buttons and icons together', async ({ app }) => {
+    const nav = app.page.locator('.pagenav');
+    const next = nav.locator('button[title^="Next page"]');
+    const icon = nav.getByRole('button', { name: 'Single Page', exact: true }).locator('svg');
+    const sizes = async () => ({ strip: (await nav.boundingBox())!, next: (await next.boundingBox())!, icon: (await icon.boundingBox())! });
+    const before = await sizes();
+    // 100% is today's strip: 28 px tall (styles.css) with 22 px buttons (.btn.flat).
+    expect(before.strip.height).toBeCloseTo(28, 0);
+    expect(before.next.height).toBeCloseTo(22, 0);
+
+    await app.cmd('file.preferences');
+    await app.page.getByRole('tab', { name: 'Interface' }).click();
+    await app.page.getByRole('tab', { name: 'Display' }).click();
+    const size = app.page.getByLabel('Page Strip Size');
+    await expect(size).toHaveValue('100');
+    await size.selectOption('150');
+    await app.page.getByRole('button', { name: 'Save', exact: true }).click();
+
+    // 150%: 28 × 1.5 = 42 px strip and 22 × 1.5 = 33 px buttons; icons grow 1.5× both ways, so they
+    // keep their shape. The strip still spans the pane's full width.
+    await expect.poll(async () => Math.round((await nav.boundingBox())!.height)).toBe(42);
+    const after = await sizes();
+    expect(after.next.height).toBeCloseTo(33, 0);
+    expect(after.next.width).toBeCloseTo(before.next.width * 1.5, 0);
+    // Within a pixel: an icon's box is rounded to whole device pixels at each size.
+    expect(Math.abs(after.icon.width - before.icon.width * 1.5)).toBeLessThanOrEqual(1);
+    expect(Math.abs(after.icon.height - before.icon.height * 1.5)).toBeLessThanOrEqual(1);
+    expect(after.strip.width).toBeCloseTo(before.strip.width, 0);
+
+    // The page arrows still work at the new size: plan.pdf has three pages and opens on the first.
+    await expect(nav.getByLabel('Page', { exact: true })).toHaveValue('1');
+    await next.click();
+    await expect(nav.getByLabel('Page', { exact: true })).toHaveValue('2');
+  });
+});

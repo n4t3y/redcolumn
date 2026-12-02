@@ -8,7 +8,7 @@ import { keyed } from '../i18n/keyed';
 import { THEMES } from '../theme/themes';
 import { browserLanguages, NUMBER_FORMATS, numberSample, offeredLanguages, resolveLanguage, resolveNumberFormat, systemNumberLocale } from '../i18n/language';
 import { lengthUnitName } from '../i18n/names';
-import { CONSTRUCTION_TEMPLATE, DEFAULT_SETTINGS, DEFAULT_UNIT_CHOICES, gridUnitOf, settings, switchUnitSystem, type SetTag, type SetTemplate, type Settings, type UnitSystem } from '../settings/settings';
+import { CONSTRUCTION_TEMPLATE, DEFAULT_SETTINGS, DEFAULT_UNIT_CHOICES, gridUnitOf, PAGE_STRIP_SIZES, pageStripScale, settings, switchUnitSystem, type SetTag, type SetTemplate, type Settings, type UnitSystem } from '../settings/settings';
 import { addToDictionary, personalWords, removeFromDictionary } from '../spelling/spell';
 import { askText } from './AskText';
 import { AccessPrefs, ActivityPrefs } from './AccessPrefs';
@@ -628,6 +628,21 @@ export function PreferencesDialog({ author, onAuthor, onClose, initialCategory, 
           ['dark', msg('Dark Mode (inverted)')],
           ['dim', msg('Dimmer')],
         ])}
+        <Row>
+          {L(msg('Page Strip Size'), 'pageStripSize')}
+          <select
+            aria-label={msg('Page Strip Size')}
+            title={msg('The strip under the drawing (zoom, page layout and page arrows): larger buttons are easier to click')}
+            value={pageStripScale(d.pageStripSize) * 100}
+            onChange={(e) => set({ pageStripSize: Number(e.target.value) })}
+          >
+            {PAGE_STRIP_SIZES.map((v) => (
+              <option key={v} value={v}>
+                {`${v}%`}
+              </option>
+            ))}
+          </select>
+        </Row>
         <C>{check('showMenuBar', msg('Show Menu Bar'), { title: msg('Keep File, Edit, View and the other menus across the top bar instead of under the redcolumn button') })}</C>
         <C>{check('thinLines', msg('Disable Line Weights'))}</C>
         <C>{check('keepViewBetweenPages', msg('Keep View Between Pages'))}</C>

@@ -1,6 +1,7 @@
 import { msg } from '@nb/i18n';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { FitMode } from '../viewer/TileViewer';
+import { pageStripScale, useSettings } from '../settings/settings';
 
 const ZOOM_PRESETS = [6400, 3200, 2400, 1600, 800, 400, 200, 150, 125, 100, 75, 50, 25, 12.5] as const;
 
@@ -92,6 +93,9 @@ function overflowing(el: HTMLElement) {
  */
 export function PageNav(p: Props) {
   const { pageIndex, pageCount, disabled } = p;
+  // Preferences > Display > Page Strip Size. CSS zoom scales the whole strip as one: its height,
+  // buttons, text, icons and menus keep their proportions, and the fold-away still measures true.
+  const scale = pageStripScale(useSettings().pageStripSize);
   const [draft, setDraft] = useState(String(pageIndex + 1));
   useEffect(() => setDraft(pageCount ? String(pageIndex + 1) : ''), [pageIndex, pageCount]);
 
@@ -124,7 +128,7 @@ export function PageNav(p: Props) {
   const cover = p.cover ?? false;
   const maxZ = p.maxZoom ?? 6400;
   const zoomPresets = ZOOM_PRESETS.filter((z) => z <= maxZ);
-  const content = [p.sheetLabel, p.sheetTitle, size?.short, !!p.onBack, p.continuous, cols, pageCount].join('|');
+  const content = [p.sheetLabel, p.sheetTitle, size?.short, !!p.onBack, p.continuous, cols, pageCount, scale].join('|');
   useEffect(() => {
     const el = navRef.current;
     if (!el) return;
@@ -198,7 +202,7 @@ export function PageNav(p: Props) {
   );
 
   return (
-    <div className="pagenav" ref={navRef}>
+    <div className="pagenav" ref={navRef} style={scale === 1 ? undefined : { zoom: scale }}>
       <div className="pagenav-side left">
         {show('zoom') && (
           <>
