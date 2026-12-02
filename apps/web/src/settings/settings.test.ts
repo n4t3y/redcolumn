@@ -10,7 +10,7 @@ const store = new Map<string, string>([['nb.settings', JSON.stringify({ unitSyst
   removeItem: (k: string) => void store.delete(k),
 };
 
-const { DEFAULT_SETTINGS, gridSpacingPoints, scaleInDefaultUnits, settings, switchUnitSystem, withDefaultUnits } = await import('./settings.ts');
+const { DEFAULT_SETTINGS, gridSpacingPoints, pageStripScale, scaleInDefaultUnits, settings, switchUnitSystem, withDefaultUnits } = await import('./settings.ts');
 
 const preset = (label: string) => SCALE_PRESETS.find((p) => p.label === label)!.scale;
 
@@ -99,4 +99,15 @@ test('pages with no scale use the default units', () => {
 test('zoomToSearchResults defaults to true and parses from exported preferences', () => {
   assert.equal(DEFAULT_SETTINGS.zoomToSearchResults, true);
   assert.deepEqual(settings.parse(JSON.stringify({ settings: { zoomToSearchResults: false } })), { zoomToSearchResults: false });
+});
+
+test('the page strip is at 100% by default and scales by the chosen size', () => {
+  assert.equal(DEFAULT_SETTINGS.pageStripSize, 100);
+  assert.equal(pageStripScale(100), 1);
+  assert.equal(pageStripScale(150), 1.5);
+  assert.equal(pageStripScale(200), 2);
+});
+
+test('a saved page strip size that is not offered falls back to 100%', () => {
+  for (const size of [0, 90, 130, 400, -150, Number.NaN, '150', null, undefined]) assert.equal(pageStripScale(size), 1, String(size));
 });

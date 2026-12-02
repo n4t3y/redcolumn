@@ -222,6 +222,8 @@ export interface Settings {
   thinLines: boolean;
   /** Keep View Between Pages: a plain page change keeps the zoom and the part of the sheet in view. */
   keepViewBetweenPages: boolean;
+  /** Page Strip Size: the strip under the drawing, as a percentage (one of PAGE_STRIP_SIZES). */
+  pageStripSize: number;
   /** Keep the tool active after placing a markup (status bar Reuse). */
   reuseTool: boolean;
   /** Hovering over a markup or Modify tool for a moment shows a short animation of how to use it. */
@@ -540,6 +542,7 @@ export const DEFAULT_SETTINGS: Settings = {
   pageFilter: 'none',
   thinLines: false,
   keepViewBetweenPages: true,
+  pageStripSize: 100,
   reuseTool: true,
   toolPreviews: true,
   eraserSize: 'medium',
@@ -737,6 +740,14 @@ export function model3dDisplayPrefs(s: Settings): ModelDisplayPrefs {
     wireframe: s.model3dWireframe,
     viewDistance: clampViewDistance(s.model3dViewDistance),
   };
+}
+
+/** The sizes offered for the page strip under the drawing, in percent. */
+export const PAGE_STRIP_SIZES = [100, 125, 150, 175, 200] as const;
+
+/** The page strip's scale (1 = 100%) for a saved Page Strip Size; a size not offered is 100%. */
+export function pageStripScale(size: unknown): number {
+  return (PAGE_STRIP_SIZES as readonly unknown[]).includes(size) ? (size as number) / 100 : 1;
 }
 
 const KEY = 'nb.settings';
