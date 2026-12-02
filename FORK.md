@@ -88,8 +88,12 @@ git push
 
 ## One-time setup
 
-- **Actions** must be enabled on the fork (Actions tab → enable). You can disable the upstream
-  *Scorecard* workflow there; it is meant for the main repository.
+- **Actions** must be enabled on the fork (Actions tab → enable), for *Fork sync* and *Fork change*.
+- **Disable the main project's workflows** in the fork: *CI*, *CodeQL* and *Scorecard* (Actions tab →
+  the workflow → "…" → Disable workflow). Otherwise every sync push runs the main project's full CI
+  here, and any failure on the main project's side emails you. Your changes still get that CI when
+  you open a pull request to the main project, because it runs there. Before that, check them with
+  `pnpm verify:fast`.
 - **Workflow file updates**: the built-in token cannot push commits that change `.github/workflows`.
   When the main project changes its workflows, the sync opens a *Sync push refused* issue. To let it
   handle those itself, create a fine-grained personal access token for this repository only, with
