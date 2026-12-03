@@ -9451,6 +9451,10 @@ msgid "Hide {name}"
 msgstr "Masquer {name}"
 
 #: apps/web/src/components/LayersPanel.tsx
+msgid "Layers with existing markups cannot be deleted."
+msgstr ""
+
+#: apps/web/src/components/LayersPanel.tsx
 msgid "Layers {caret}"
 msgstr "Calques {caret}"
 
@@ -9567,6 +9571,10 @@ msgid "Delete Group"
 msgstr "Supprimer le groupe"
 
 #: apps/web/src/components/Library.tsx
+msgid "Delete the group \"{name}\" and its sub-groups? The documents stay on this device."
+msgstr ""
+
+#: apps/web/src/components/Library.tsx
 msgid "Delete the group \"{name}\"? The documents stay on this device."
 msgstr "Supprimer le groupe « {name} » ? Les documents restent sur cet appareil."
 
@@ -9611,8 +9619,16 @@ msgid "Move Up"
 msgstr "Monter"
 
 #: apps/web/src/components/Library.tsx
+msgid "Move to Group"
+msgstr ""
+
+#: apps/web/src/components/Library.tsx
 msgid "New Group…"
 msgstr "Nouveau groupe…"
+
+#: apps/web/src/components/Library.tsx
+msgid "New Sub-Group…"
+msgstr ""
 
 #: apps/web/src/components/Library.tsx apps/web/src/components/ProjectsPanel.tsx
 msgid "No files match."
@@ -9653,6 +9669,14 @@ msgstr "Options des récents"
 #: apps/web/src/components/Library.tsx
 msgid "Remove from \"{name}\""
 msgstr "Retirer de « {name} »"
+
+#: apps/web/src/components/Library.tsx
+msgid "Sub-group name"
+msgstr ""
+
+#: apps/web/src/components/Library.tsx
+msgid "Top Level"
+msgstr ""
 
 #: apps/web/src/components/LibraryDialog.tsx
 msgid "Add Again"
@@ -10634,7 +10658,7 @@ msgstr "Échelle de la page"
 msgid "Page:"
 msgstr "Page :"
 
-#: apps/web/src/components/MeasurementsPanel.tsx apps/web/src/components/SetScaleDialog.tsx
+#: apps/web/src/components/MeasurementsPanel.tsx apps/web/src/components/Ribbon.tsx apps/web/src/components/SetScaleDialog.tsx
 msgid "Precision"
 msgstr "Précision"
 
@@ -19327,6 +19351,10 @@ msgstr "Souligner le texte sélectionné"
 #: apps/web/src/components/TextSelectionBar.tsx
 msgid "{count, plural, one {# character} other {# characters}}"
 msgstr "{count, plural, one {# caractère} other {# caractères}}"
+
+#: apps/web/src/components/TileDiagnostics.tsx
+msgid "sharp {sharpRendered} · avg {avgSharpMs} ms"
+msgstr ""
 
 #: apps/web/src/components/TileDiagnostics.tsx
 msgid "tile last/avg {lastTileMs}/{avgTileMs} ms · cached {cachedTiles} · queued {queuedTiles} · cancelled {cancelled}"
