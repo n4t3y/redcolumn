@@ -6322,6 +6322,18 @@ tr.hidden-markup td {
   gap: 2px;
 }
 
+/* The custom build's own release, at the top of What's new (help/customRelease.ts). */
+.changelog-custom {
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.changelog-note {
+  margin: 0 0 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
 @media (max-width: 1100px) {
   .start-layout {
     flex-direction: column;

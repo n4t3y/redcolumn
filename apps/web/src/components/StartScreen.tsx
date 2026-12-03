@@ -1,6 +1,7 @@
 import { msg } from '@nb/i18n';
 import { useEffect, useState, type ReactNode } from 'react';
 import { CHANGELOG } from '../help/changelog';
+import { CUSTOM_RELEASE, MAX_MAIN_CHANGES } from '../help/customRelease';
 import { TIP_PAGES, inlineParts, parseTip, type Tip } from '../help/startTips';
 
 interface Props {
@@ -85,6 +86,9 @@ function HelpText({ text, onHelp }: { text: string; onHelp: (page: string) => vo
 }
 
 /** What shows when no document is open: Open and New, and a step-by-step tip from the help. */
+/** A YYYY-MM-DD date as the What's new card shows it (3 Dec 2026, in the reader's locale). */
+const formatDay = (date: string) => new Date(`${date}T00:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+
 export function StartScreen({ launchOpen, onOpen, onNew, showTip, onHideTip, onHelp }: Props) {
   const [index, setIndex] = useState(firstTip);
   const [tip, setTip] = useState<Tip | null>(null);
@@ -215,11 +219,35 @@ export function StartScreen({ launchOpen, onOpen, onNew, showTip, onHideTip, onH
       <aside className="changelog-card" aria-label={msg('What\'s new')}>
         <h2>{msg('What\'s new')}</h2>
         <div className="changelog-list">
+          {CUSTOM_RELEASE && (
+            // The custom build's own release (a fork's build only): what it brought in from the main project.
+            <section className="changelog-custom" data-testid="custom-release">
+              <h3>
+                <span>{msg('v{version} · custom', { version: CUSTOM_RELEASE.version })}</span>
+                <time dateTime={CUSTOM_RELEASE.date}>{formatDay(CUSTOM_RELEASE.date)}</time>
+              </h3>
+              {CUSTOM_RELEASE.main.length ? (
+                <>
+                  <p className="changelog-note">{msg('From the main project since the previous custom release:')}</p>
+                  <ul>
+                    {CUSTOM_RELEASE.main.slice(0, MAX_MAIN_CHANGES).map((x, i) => (
+                      <li key={i}>{x}</li>
+                    ))}
+                    {CUSTOM_RELEASE.main.length > MAX_MAIN_CHANGES && (
+                      <li>{msg('{count, plural, one {# more change} other {# more changes}}', { count: CUSTOM_RELEASE.main.length - MAX_MAIN_CHANGES })}</li>
+                    )}
+                  </ul>
+                </>
+              ) : (
+                <p className="changelog-note">{msg('No changes from the main project since the previous custom release.')}</p>
+              )}
+            </section>
+          )}
           {CHANGELOG.map((e) => (
             <section key={e.version}>
               <h3>
                 <span>v{e.version}</span>
-                <time dateTime={e.date}>{new Date(`${e.date}T00:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}</time>
+                <time dateTime={e.date}>{formatDay(e.date)}</time>
               </h3>
               <ul>
                 {e.items.map((x, i) => (
