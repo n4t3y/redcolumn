@@ -137,7 +137,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          exec > >(tee "$RUNNER_TEMP/publish.log") 2>&1
           sha=$(git rev-parse HEAD)
+          ls -la
+          cat latest.yml
           # latest.yml must describe this build, or the updater would offer the wrong version.
           grep -q "^version: $VERSION" latest.yml
           {
@@ -169,14 +172,24 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         shell: bash
         run: |
-          log="$RUNNER_TEMP/package.log"
           {
             echo "The Windows installer build of \`custom\` failed: $RUN_URL"
-            echo
-            echo "Last lines of the packaging log:"
-            echo '```'
-            if [ -f "$log" ]; then tail -n 80 "$log"; else echo "(it failed before packaging started: see the run)"; fi
-            echo '```'
+            if [ -f "$RUNNER_TEMP/publish.log" ]; then
+              echo
+              echo "The installer was built; publishing the release failed. Its log:"
+              echo '```'
+              tail -n 60 "$RUNNER_TEMP/publish.log"
+              echo '```'
+            elif [ -f "$RUNNER_TEMP/package.log" ]; then
+              echo
+              echo "Last lines of the packaging log:"
+              echo '```'
+              tail -n 80 "$RUNNER_TEMP/package.log"
+              echo '```'
+            else
+              echo
+              echo "It failed before packaging started: see the run."
+            fi
           } > "$RUNNER_TEMP/body.md"
           title="Fork build failed"
           number=$(gh issue list --state open --search "\"$title\" in:title" --json number,title --jq ".[] | select(.title == \"$title\") | .number" | head -n1)
