@@ -100,3 +100,11 @@ test('Preferences › Show Menu Bar toggles between the classic menu bar and the
   await expect(app.page.locator('.menubar .menubar-slot > .rb-tabs, .menubar .menubar-slot > .toolbar.tools')).toBeVisible();
   expect(app.errors).toEqual([]);
 });
+
+test("What's new shows no custom release in a build without one", async ({ app }) => {
+  // A fork's build adds its own release to the top of the card (VITE_EDITION_RELEASE); this build sets none.
+  const card = app.page.getByRole('complementary', { name: "What's new" });
+  await expect(card.locator('section').first()).toBeVisible();
+  await expect(card.getByTestId('custom-release')).toHaveCount(0);
+  expect(app.errors).toEqual([]);
+});

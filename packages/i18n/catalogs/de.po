@@ -18389,6 +18389,10 @@ msgid "Did you know?"
 msgstr "Schon gewusst?"
 
 #: apps/web/src/components/StartScreen.tsx
+msgid "From the main project since the previous custom release:"
+msgstr ""
+
+#: apps/web/src/components/StartScreen.tsx
 msgid "From this computer · Ctrl+O"
 msgstr "Von diesem Computer · Ctrl+O"
 
@@ -18403,6 +18407,10 @@ msgstr "Tipps ausblenden (unter Einstellungen › Oberfläche wieder einschalten
 #: apps/web/src/components/StartScreen.tsx
 msgid "Next tip"
 msgstr "Nächster Tipp"
+
+#: apps/web/src/components/StartScreen.tsx
+msgid "No changes from the main project since the previous custom release."
+msgstr ""
 
 #: apps/web/src/components/StartScreen.tsx
 msgid "Previous tip"
@@ -18423,6 +18431,14 @@ msgstr "Neuigkeiten"
 #: apps/web/src/components/StartScreen.tsx apps/web/src/connect/ConnectView.tsx
 msgid "or drop a PDF anywhere on this window"
 msgstr "oder legen Sie eine PDF irgendwo in diesem Fenster ab"
+
+#: apps/web/src/components/StartScreen.tsx
+msgid "v{version} · custom"
+msgstr ""
+
+#: apps/web/src/components/StartScreen.tsx
+msgid "{count, plural, one {# more change} other {# more changes}}"
+msgstr ""
 
 #: apps/web/src/components/StatusBar.tsx
 msgid "Arc: click a point on the curve, then the arc end"
