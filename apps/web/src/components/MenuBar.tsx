@@ -10,7 +10,7 @@ import { MenuSearch } from './MenuSearch';
 import { createPortal } from 'react-dom';
 import { MENUBAR_SLOT_ID, useSearchSlot } from './menubarSlot';
 import { EditionLabel } from './EditionLabel';
-import { EDITION_LABEL } from './editionLabel';
+import { EDITION_LABEL } from './edition';
 import { settings, useSettings } from '../settings/settings';
 import type { PrefEntry } from './PreferencesDialog';
 

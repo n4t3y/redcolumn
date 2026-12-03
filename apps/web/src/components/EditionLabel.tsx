@@ -1,6 +1,6 @@
 import { msg } from '@nb/i18n';
 import { useLayoutEffect, useRef, useState } from 'react';
-import { clearOf, EDITION_LABEL } from './editionLabel';
+import { clearOf, EDITION_LABEL } from './edition';
 
 /** The controls in the top bar that the label must not cover. */
 const CONTROLS = 'button, input, select, a, [role="tab"], img';
