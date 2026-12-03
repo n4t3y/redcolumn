@@ -8,7 +8,7 @@ import { keyed } from '../i18n/keyed';
 import { THEMES } from '../theme/themes';
 import { browserLanguages, NUMBER_FORMATS, numberSample, offeredLanguages, resolveLanguage, resolveNumberFormat, systemNumberLocale } from '../i18n/language';
 import { lengthUnitName } from '../i18n/names';
-import { CONSTRUCTION_TEMPLATE, DEFAULT_SETTINGS, DEFAULT_UNIT_CHOICES, gridUnitOf, PAGE_STRIP_SIZES, pageStripScale, settings, switchUnitSystem, type SetTag, type SetTemplate, type Settings, type UnitSystem } from '../settings/settings';
+import { CONSTRUCTION_TEMPLATE, DEFAULT_SETTINGS, DEFAULT_UNIT_CHOICES, gridUnitOf, PAGE_STRIP_MAX, PAGE_STRIP_MIN, PAGE_STRIP_SIZES, pageStripScale, settings, switchUnitSystem, type SetTag, type SetTemplate, type Settings, type UnitSystem } from '../settings/settings';
 import { addToDictionary, personalWords, removeFromDictionary } from '../spelling/spell';
 import { askText } from './AskText';
 import { AccessPrefs, ActivityPrefs } from './AccessPrefs';
@@ -250,6 +250,15 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
 export function PreferencesDialog({ author, onAuthor, onClose, initialCategory, initialTab, initialQuery, onIndex, onRestart }: Props) {
   const [d, setD] = useState<Settings>(settings.get);
+  // Page Strip Size: the size in use, whether Custom is chosen, and the custom box as typed.
+  const stripSize = Math.round(pageStripScale(d.pageStripSize) * 100);
+  const [stripCustom, setStripCustom] = useState(() => !(PAGE_STRIP_SIZES as readonly number[]).includes(stripSize));
+  const [stripDraft, setStripDraft] = useState<string | null>(null);
+  /** Shows a Page Strip Size set from outside the field (import, reset): Custom only if it is not listed. */
+  const showStripSize = (size: number) => {
+    setStripCustom(!(PAGE_STRIP_SIZES as readonly number[]).includes(Math.round(pageStripScale(size) * 100)));
+    setStripDraft(null);
+  };
   const [name, setName] = useState(author);
   const [restarting, setRestarting] = useState(false);
   const [words, setWords] = useState(personalWords);
@@ -630,18 +639,51 @@ export function PreferencesDialog({ author, onAuthor, onClose, initialCategory, 
         ])}
         <Row>
           {L(msg('Page Strip Size'), 'pageStripSize')}
-          <select
-            aria-label={msg('Page Strip Size')}
-            title={msg('The strip under the drawing (zoom, page layout and page arrows): larger buttons are easier to click')}
-            value={pageStripScale(d.pageStripSize) * 100}
-            onChange={(e) => set({ pageStripSize: Number(e.target.value) })}
-          >
-            {PAGE_STRIP_SIZES.map((v) => (
-              <option key={v} value={v}>
-                {`${v}%`}
-              </option>
-            ))}
-          </select>
+          <span className="pref-row">
+            <select
+              aria-label={msg('Page Strip Size')}
+              title={msg('The buttons on the strip under the drawing (zoom, page layout and page arrows): larger buttons are easier to click')}
+              value={stripCustom ? 'custom' : String(stripSize)}
+              onChange={(e) => {
+                if (e.target.value === 'custom') {
+                  setStripCustom(true);
+                  return;
+                }
+                setStripCustom(false);
+                setStripDraft(null);
+                set({ pageStripSize: Number(e.target.value) });
+              }}
+            >
+              {PAGE_STRIP_SIZES.map((v) => (
+                <option key={v} value={v}>
+                  {`${v}%`}
+                </option>
+              ))}
+              <option value="custom">{msg('Custom')}</option>
+            </select>
+            {stripCustom && (
+              <span className="pref-spin">
+                <input
+                  type="number"
+                  aria-label={msg('Custom Page Strip Size')}
+                  title={msg('Any whole percentage from {min} to {max}', { min: PAGE_STRIP_MIN, max: PAGE_STRIP_MAX })}
+                  min={PAGE_STRIP_MIN}
+                  max={PAGE_STRIP_MAX}
+                  step={1}
+                  value={stripDraft ?? String(stripSize)}
+                  onChange={(e) => {
+                    // Kept as typed, so a value can pass through out-of-range digits ("1" on the way
+                    // to "110"); only a size in range is used.
+                    setStripDraft(e.target.value);
+                    const v = Number(e.target.value);
+                    if (e.target.value !== '' && v >= PAGE_STRIP_MIN && v <= PAGE_STRIP_MAX) set({ pageStripSize: Math.round(v) });
+                  }}
+                  onBlur={() => setStripDraft(null)}
+                />
+                <span className="unit">%</span>
+              </span>
+            )}
+          </span>
         </Row>
         <C>{check('showMenuBar', msg('Show Menu Bar'), { title: msg('Keep File, Edit, View and the other menus across the top bar instead of under the redcolumn button') })}</C>
         <C>{check('thinLines', msg('Disable Line Weights'))}</C>
@@ -1179,7 +1221,9 @@ export function PreferencesDialog({ author, onAuthor, onClose, initialCategory, 
     try {
       const file = JSON.parse(raw) as Partial<PrefsFile>;
       if (file.app !== 'RedColumn' || file.kind !== 'preferences') throw new Error(msg('This is not a RedColumn preferences file.'));
-      setD((x) => ({ ...x, ...settings.parse(raw) }));
+      const imported = settings.parse(raw);
+      setD((x) => ({ ...x, ...imported }));
+      if (imported.pageStripSize !== undefined) showStripSize(imported.pageStripSize);
       if (typeof file.author === 'string' && file.author.trim()) setName(file.author.trim());
       if (Array.isArray(file.words)) setWords([...new Set([...words, ...file.words.filter((w): w is string => typeof w === 'string')])]);
       setMessage(msg('Preferences imported. Press OK to keep them.'));
@@ -1273,6 +1317,7 @@ export function PreferencesDialog({ author, onAuthor, onClose, initialCategory, 
             onClick={() => {
               setD({ ...DEFAULT_SETTINGS, setTemplates: structuredClone(DEFAULT_SETTINGS.setTemplates), setTags: structuredClone(DEFAULT_SETTINGS.setTags) });
               setWrapComments(true);
+              showStripSize(DEFAULT_SETTINGS.pageStripSize);
             }}
           >
             {msg('Reset to defaults')}
