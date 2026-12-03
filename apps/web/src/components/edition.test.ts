@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { clearOf, EDITION_LABEL, type Box } from './editionLabel.ts';
+import { clearOf, EDITION_LABEL, type Box } from './edition.ts';
 
 const box = (left: number, right: number, top = 0, bottom = 36): Box => ({ left, right, top, bottom });
 const label = box(900, 980, 8, 28);
