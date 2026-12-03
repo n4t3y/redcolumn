@@ -41,6 +41,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: custom
+          # Full history: the release notes compare master with the previous release's commit.
+          fetch-depth: 0
           persist-credentials: false
 
       # A run after Fork sync, or one started by hand, with nothing new since the last release.
@@ -87,6 +89,40 @@ jobs:
           echo "redcolumn custom $version"
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
+      # The main project's changes in this release: master's commits since the previous release's
+      # commit (custom only moves forward, so that commit holds the master it was built from). Shown
+      # in the start screen's What's new card (apps/web/src/help/customRelease.ts).
+      - name: List the main-project changes
+        id: release
+        if: steps.check.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        shell: bash
+        run: |
+          git fetch --quiet origin master
+          prev=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .target_commitish 2>/dev/null || true)
+          if [ -n "$prev" ] && git cat-file -e "$prev^{commit}" 2>/dev/null; then
+            export RANGE="FETCH_HEAD ^$prev"
+          else
+            echo "No previous release found: listing master's latest changes."
+            export RANGE="-n 30 FETCH_HEAD"
+          fi
+          node -e '
+            const { execFileSync } = require("child_process");
+            const log = execFileSync("git", ["log", "--first-parent", "-n", "200", "--format=%s%x1f%b%x1e", ...process.env.RANGE.split(" ")], { encoding: "utf8" });
+            const main = log.split("\x1e").map((c) => c.trim()).filter(Boolean).map((c) => {
+              const [subject, body = ""] = c.split("\x1f");
+              const pr = /^Merge pull request #(\d+) /.exec(subject);
+              const title = pr && body.trim().split("\n")[0].trim();
+              return pr ? (title ? `${title} (#${pr[1]})` : `#${pr[1]}`) : subject.trim();
+            });
+            const date = new Date().toISOString().slice(0, 10);
+            const json = JSON.stringify({ version: process.env.VERSION, date, main });
+            console.log(json);
+            require("fs").appendFileSync(process.env.GITHUB_OUTPUT, `json=${json}\n`);
+          '
+
       # The steps of apps/desktop's `package` script, run one by one: pnpm runs a script through
       # cmd.exe on Windows, which would split "redcolumn custom" if it were passed to the script.
       - name: Build the web app
@@ -95,6 +131,8 @@ jobs:
         env:
           # Shown centred at the top of the window (apps/web/src/components/EditionLabel.tsx).
           VITE_EDITION_LABEL: CUSTOM
+          # This release and the main-project changes in it, for What's new.
+          VITE_EDITION_RELEASE: ${{ steps.release.outputs.json }}
 
       - name: Package installer
         if: steps.check.outputs.skip != 'true'

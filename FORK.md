@@ -61,6 +61,10 @@ Its version is the main project's, with the build number folded into the last pa
 0.1.25, build 52 → **0.1.250052**. That way every build is newer than the one before. The newest
 five releases are kept.
 
+The start screen's **What's new** card lists the release you're running first: its version, and the
+main project's changes it brought in since the previous release of this fork (the pull requests
+merged into `master` in between). The main project's own release notes follow below it.
+
 ## When the main project updates
 
 **Fork sync** runs every 6 hours, and after every push to `custom`:
