@@ -80,6 +80,19 @@ test.describe('view', () => {
     expect((await app.command('view.coverPage')).checked).toBe(true);
   });
 
+  test('page strip layout icons are shown whole, not squashed', async ({ app }) => {
+    const nav = app.page.locator('.pagenav');
+    for (const name of ['Single Page', 'Continuous Pages', 'Side-by-Side', 'Continuous Side-by-Side']) {
+      const button = (await nav.getByRole('button', { name, exact: true }).boundingBox())!;
+      const icon = (await nav.getByRole('button', { name, exact: true }).locator('svg').boundingBox())!;
+      // layoutIcon draws each icon 14 × 14 px, in a 22 px button (.btn.flat), centred.
+      expect(icon.width, name).toBeCloseTo(14, 0);
+      expect(icon.height, name).toBeCloseTo(14, 0);
+      expect(button.width, name).toBeCloseTo(22, 0);
+      expect(icon.x + icon.width / 2, name).toBeCloseTo(button.x + button.width / 2, 0);
+    }
+  });
+
   test('page strip layout buttons and zoom presets menu (#507)', async ({ app }) => {
     const nav = app.page.locator('.pagenav');
     // All four page layouts are directly clickable on the bottom strip; Cover Page appears in side-by-side.
