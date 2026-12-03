@@ -108,6 +108,14 @@ test('the page strip is at 100% by default and scales by the chosen size', () =>
   assert.equal(pageStripScale(200), 2);
 });
 
-test('a saved page strip size that is not offered falls back to 100%', () => {
-  for (const size of [0, 90, 130, 400, -150, Number.NaN, '150', null, undefined]) assert.equal(pageStripScale(size), 1, String(size));
+test('a custom page strip size takes any whole percentage from 100 to 200', () => {
+  assert.equal(pageStripScale(110), 1.1);
+  assert.equal(pageStripScale(117), 1.17);
+  // Rounded to the nearest whole percent: 112.4 → 112, 112.6 → 113.
+  assert.equal(pageStripScale(112.4), 1.12);
+  assert.equal(pageStripScale(112.6), 1.13);
+});
+
+test('a saved page strip size out of range or not a number falls back to 100%', () => {
+  for (const size of [0, 99, 99.4, 200.5, 201, 400, -150, Number.NaN, Number.POSITIVE_INFINITY, '150', null, undefined]) assert.equal(pageStripScale(size), 1, String(size));
 });

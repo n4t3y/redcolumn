@@ -66,6 +66,20 @@
   flex: none;
 }
 
+/*
+ * Page Strip Size (Preferences > Display) sets --pagenav-scale on the strip: its height and its
+ * buttons grow, so they are easier to click. Text and icons stay the size of the rest of the
+ * interface, centred in the bigger buttons, and the pop-up menus keep their usual size.
+ */
+.pagenav .btn.flat {
+  height: calc(22px * var(--pagenav-scale, 1));
+  min-width: calc(22px * var(--pagenav-scale, 1));
+}
+
+.pagenav-menu {
+  --pagenav-scale: 1;
+}
+
 /* Zoom box + presets dropdown */
 .pagenav-zoom {
   position: relative;
@@ -110,7 +124,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 22px;
+  width: calc(22px * var(--pagenav-scale, 1));
   padding: 0;
 }
 

@@ -762,38 +762,81 @@ test.describe('Page Strip Size', () => {
     await app.open('plan.pdf');
   });
 
-  test('scales the strip, its buttons and icons together', async ({ app }) => {
+  /** Opens Preferences › Interface › Display. */
+  const display = async (app: App) => {
+    await app.cmd('file.preferences');
+    await app.page.getByRole('tab', { name: 'Interface' }).click();
+    await app.page.getByRole('tab', { name: 'Display' }).click();
+  };
+
+  test('makes the strip and its buttons bigger, not its text, icons or lists', async ({ app }) => {
     const nav = app.page.locator('.pagenav');
     const next = nav.locator('button[title^="Next page"]');
     const icon = nav.getByRole('button', { name: 'Single Page', exact: true }).locator('svg');
-    const sizes = async () => ({ strip: (await nav.boundingBox())!, next: (await next.boundingBox())!, icon: (await icon.boundingBox())! });
+    const pageBox = nav.getByLabel('Page', { exact: true });
+    const scaleList = nav.locator('.pagenav-side.right select').first();
+    const sizes = async () => ({
+      strip: (await nav.boundingBox())!,
+      next: (await next.boundingBox())!,
+      icon: (await icon.boundingBox())!,
+      pageBox: (await pageBox.boundingBox())!,
+      scaleList: (await scaleList.boundingBox())!,
+      font: await next.evaluate((b) => getComputedStyle(b).fontSize),
+    });
     const before = await sizes();
     // 100% is today's strip: 28 px tall (styles.css) with 22 px buttons (.btn.flat).
     expect(before.strip.height).toBeCloseTo(28, 0);
     expect(before.next.height).toBeCloseTo(22, 0);
 
-    await app.cmd('file.preferences');
-    await app.page.getByRole('tab', { name: 'Interface' }).click();
-    await app.page.getByRole('tab', { name: 'Display' }).click();
-    const size = app.page.getByLabel('Page Strip Size');
+    await display(app);
+    const size = app.page.getByLabel('Page Strip Size', { exact: true });
     await expect(size).toHaveValue('100');
     await size.selectOption('150');
     await app.page.getByRole('button', { name: 'Save', exact: true }).click();
 
-    // 150%: 28 × 1.5 = 42 px strip and 22 × 1.5 = 33 px buttons; icons grow 1.5× both ways, so they
-    // keep their shape. The strip still spans the pane's full width.
+    // 150%: 28 × 1.5 = 42 px strip and 22 × 1.5 = 33 px square buttons, still the pane's full width.
     await expect.poll(async () => Math.round((await nav.boundingBox())!.height)).toBe(42);
     const after = await sizes();
     expect(after.next.height).toBeCloseTo(33, 0);
-    expect(after.next.width).toBeCloseTo(before.next.width * 1.5, 0);
-    // Within a pixel: an icon's box is rounded to whole device pixels at each size.
-    expect(Math.abs(after.icon.width - before.icon.width * 1.5)).toBeLessThanOrEqual(1);
-    expect(Math.abs(after.icon.height - before.icon.height * 1.5)).toBeLessThanOrEqual(1);
+    expect(after.next.width).toBeCloseTo(33, 0);
     expect(after.strip.width).toBeCloseTo(before.strip.width, 0);
+    // Text, icons, the page box and the Scale list keep the size of the rest of the interface.
+    expect(after.font).toBe(before.font);
+    // The layout icons are drawn 14 × 14 px (layoutIcon in PageNav.tsx). At 100% the button's padding
+    // leaves them 8 px wide; at 150% there is room for the whole icon, at the same height.
+    expect(after.icon.width).toBeCloseTo(14, 0);
+    expect(after.icon.height).toBeCloseTo(14, 0);
+    expect(after.icon.height).toBeCloseTo(before.icon.height, 0);
+    expect(after.pageBox.height).toBeCloseTo(before.pageBox.height, 0);
+    expect(after.scaleList.height).toBeCloseTo(before.scaleList.height, 0);
+    // The icon sits in the middle of its bigger button.
+    const layoutBtn = (await nav.getByRole('button', { name: 'Single Page', exact: true }).boundingBox())!;
+    expect(after.icon.x + after.icon.width / 2).toBeCloseTo(layoutBtn.x + layoutBtn.width / 2, 0);
+    expect(after.icon.y + after.icon.height / 2).toBeCloseTo(layoutBtn.y + layoutBtn.height / 2, 0);
 
-    // The page arrows still work at the new size: plan.pdf has three pages and opens on the first.
-    await expect(nav.getByLabel('Page', { exact: true })).toHaveValue('1');
+    // The page arrows still work: plan.pdf has three pages and opens on the first.
+    await expect(pageBox).toHaveValue('1');
     await next.click();
-    await expect(nav.getByLabel('Page', { exact: true })).toHaveValue('2');
+    await expect(pageBox).toHaveValue('2');
+  });
+
+  test('takes a custom size between the listed ones', async ({ app }) => {
+    const nav = app.page.locator('.pagenav');
+    const next = nav.locator('button[title^="Next page"]');
+    await display(app);
+    await app.page.getByLabel('Page Strip Size', { exact: true }).selectOption('custom');
+    const custom = app.page.getByLabel('Custom Page Strip Size');
+    await expect(custom).toHaveValue('100');
+    await custom.fill('110');
+    await app.page.getByRole('button', { name: 'Save', exact: true }).click();
+
+    // 110%: a 28 × 1.1 = 30.8 px strip and 22 × 1.1 = 24.2 px buttons.
+    await expect.poll(async () => (await nav.boundingBox())!.height).toBeCloseTo(30.8, 0);
+    expect((await next.boundingBox())!.height).toBeCloseTo(24.2, 0);
+
+    // Preferences opens on Custom, with the size that is in use.
+    await display(app);
+    await expect(app.page.getByLabel('Page Strip Size', { exact: true })).toHaveValue('custom');
+    await expect(app.page.getByLabel('Custom Page Strip Size')).toHaveValue('110');
   });
 });

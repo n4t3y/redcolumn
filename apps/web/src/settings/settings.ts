@@ -222,7 +222,7 @@ export interface Settings {
   thinLines: boolean;
   /** Keep View Between Pages: a plain page change keeps the zoom and the part of the sheet in view. */
   keepViewBetweenPages: boolean;
-  /** Page Strip Size: the strip under the drawing, as a percentage (one of PAGE_STRIP_SIZES). */
+  /** Page Strip Size: the buttons on the strip under the drawing, in percent (see pageStripScale). */
   pageStripSize: number;
   /** Keep the tool active after placing a markup (status bar Reuse). */
   reuseTool: boolean;
@@ -742,12 +742,18 @@ export function model3dDisplayPrefs(s: Settings): ModelDisplayPrefs {
   };
 }
 
-/** The sizes offered for the page strip under the drawing, in percent. */
+/** The sizes listed for the page strip's buttons, in percent. Custom takes any whole percentage in range. */
 export const PAGE_STRIP_SIZES = [100, 125, 150, 175, 200] as const;
+export const PAGE_STRIP_MIN = 100;
+export const PAGE_STRIP_MAX = 200;
 
-/** The page strip's scale (1 = 100%) for a saved Page Strip Size; a size not offered is 100%. */
+/**
+ * The scale of the page strip's buttons (1 = 100%) for a saved Page Strip Size: a number from
+ * PAGE_STRIP_MIN to PAGE_STRIP_MAX, to the nearest whole percent. Anything else is 100%.
+ */
 export function pageStripScale(size: unknown): number {
-  return (PAGE_STRIP_SIZES as readonly unknown[]).includes(size) ? (size as number) / 100 : 1;
+  if (typeof size !== 'number' || !Number.isFinite(size) || size < PAGE_STRIP_MIN || size > PAGE_STRIP_MAX) return 1;
+  return Math.round(size) / 100;
 }
 
 const KEY = 'nb.settings';
