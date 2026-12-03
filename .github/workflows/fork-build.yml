@@ -45,6 +45,9 @@ jobs:
       # cmd.exe on Windows, which would split "redcolumn custom" if it were passed to the script.
       - name: Build the web app
         run: pnpm --filter @nb/web build
+        env:
+          # Shown centred at the top of the window (apps/web/src/components/EditionLabel.tsx).
+          VITE_EDITION_LABEL: CUSTOM
 
       - name: Package installer
         working-directory: apps/desktop

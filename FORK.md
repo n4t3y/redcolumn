@@ -47,7 +47,7 @@ about 15–20 minutes. To build one now: Actions → Fork build → Run workflow
    `redcolumn-custom-Setup-<number>`. It is a zip with `redcolumn-custom-Setup.exe` inside.
 2. Run the installer. It is unsigned, so Windows SmartScreen warns: **More info → Run anyway**.
 
-It installs as **redcolumn custom**, a separate app beside the official redcolumn, with its own
+It installs as **redcolumn custom**, with **CUSTOM** at the top of its window, a separate app beside the official redcolumn, with its own
 settings and recent files. It never updates itself from the main project, which would replace your
 changes. To update it, install a newer build over it. Artifacts are kept for 30 days.
 
