@@ -38,18 +38,28 @@ own: a pull request to the main project contains only that change, not your othe
 
 If one change needs another change first, say so in the issue and send them upstream in that order.
 
-## Trying out your version (Windows)
+## Using your version (Windows)
 
-The **Fork build** workflow builds a Windows installer of `custom` after every push to it. It takes
-about 15–20 minutes. To build one now: Actions → Fork build → Run workflow.
+The **Fork build** workflow builds a Windows installer of `custom` and publishes it as a
+[release of this fork](../../releases). It runs after every push to `custom` and after every
+**Fork sync** that brings in something new, so a release follows each of your changes and each
+update from the main project. A build takes about 15–20 minutes. To start one by hand: Actions →
+Fork build → Run workflow.
 
-1. Actions → **Fork build** → the latest green run → **Artifacts** → download
-   `redcolumn-custom-Setup-<number>`. It is a zip with `redcolumn-custom-Setup.exe` inside.
-2. Run the installer. It is unsigned, so Windows SmartScreen warns: **More info → Run anyway**.
+**Install it once:** download `redcolumn-custom-Setup.exe` from the newest release and run it. It
+is unsigned, so Windows SmartScreen warns: **More info → Run anyway**.
 
-It installs as **redcolumn custom**, with **CUSTOM** at the top of its window, a separate app beside the official redcolumn, with its own
-settings and recent files. It never updates itself from the main project, which would replace your
-changes. To update it, install a newer build over it. Artifacts are kept for 30 days.
+**After that it updates itself.** Like the official app, it checks for a newer release each time
+it starts, downloads it in the background and installs it when you quit (or straight away, from
+Update in the redcolumn menu). It checks this fork's releases, never the main project's, so an
+official release can never replace your changes.
+
+It installs as **redcolumn custom**, with **CUSTOM** at the top of its window: a separate app beside
+the official redcolumn, with its own settings and recent files.
+
+Its version is the main project's, with the build number folded into the last part: main project
+0.1.25, build 52 → **0.1.250052**. That way every build is newer than the one before. The newest
+five releases are kept.
 
 ## When the main project updates
 

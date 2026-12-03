@@ -1,24 +1,35 @@
 # Fork only (lives on the `custom` branch, never sent to the main project).
-# Builds a Windows installer of `custom` (the main project plus every change/* branch) to try out.
-# Download it from the run's page: Actions → Fork build → the latest run → Artifacts.
+# Builds a Windows installer of `custom` (the main project plus every change/* branch) and publishes
+# it as a release of this fork. The installed app updates itself from those releases, in the
+# background, as the official app does from the main project's.
 #
 # It installs as a separate app, "redcolumn custom", beside the official redcolumn: its own entry
 # in Apps, its own settings and recent files. It never updates itself from the main project's
-# releases (that would replace your changes); the update check looks at this fork, which has none.
+# releases (that would replace your changes): its update check looks at this fork.
+#
+# Version: the main project's major.minor, and its patch × 10000 + this workflow's run number
+# (0.1.25, run 52 → 0.1.250052). It goes up with every build here and every release there, so the
+# updater always sees a newer version, and it stays a plain x.y.z, which electron-updater needs.
 name: Fork build
 
 on:
   workflow_dispatch:
   push:
     branches: [custom]
+  # Fork sync pushes with the built-in token, which starts no workflows: build after it instead.
+  workflow_run:
+    workflows: [Fork sync]
+    types: [completed]
 
 concurrency:
   group: fork-build
-  cancel-in-progress: true
+  # Queue, never cancel: a cancelled run could leave a release half made.
+  cancel-in-progress: false
 
 permissions:
-  contents: read
-  # Only to report a failed build as an issue, with the end of its log.
+  # To publish the release.
+  contents: write
+  # To report a failed build as an issue, with the end of its log.
   issues: write
 
 jobs:
@@ -32,24 +43,61 @@ jobs:
           ref: custom
           persist-credentials: false
 
+      # A run after Fork sync, or one started by hand, with nothing new since the last release.
+      - name: Check for changes since the last release
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+        shell: bash
+        run: |
+          sha=$(git rev-parse HEAD)
+          last=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 1 --json name --jq '.[0].name // ""')
+          if [ "$EVENT" = workflow_run ] && [[ "$last" == *"${sha:0:12}"* ]]; then
+            echo "custom ($sha) is already released: $last"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        if: steps.check.outputs.skip != 'true'
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: steps.check.outputs.skip != 'true'
         with:
           node-version: 24
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
+        if: steps.check.outputs.skip != 'true'
+
+      - name: Set the custom version
+        id: version
+        if: steps.check.outputs.skip != 'true'
+        shell: bash
+        run: |
+          version=$(node -e '
+            const fs = require("fs");
+            const file = "apps/desktop/package.json";
+            const pkg = JSON.parse(fs.readFileSync(file, "utf8"));
+            const [major, minor, patch] = pkg.version.split(/[.+-]/).map(Number);
+            pkg.version = `${major}.${minor}.${patch * 10000 + Number(process.env.GITHUB_RUN_NUMBER)}`;
+            fs.writeFileSync(file, JSON.stringify(pkg, null, 2) + "\n");
+            console.log(pkg.version);
+          ')
+          echo "redcolumn custom $version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
       # The steps of apps/desktop's `package` script, run one by one: pnpm runs a script through
       # cmd.exe on Windows, which would split "redcolumn custom" if it were passed to the script.
       - name: Build the web app
+        if: steps.check.outputs.skip != 'true'
         run: pnpm --filter @nb/web build
         env:
           # Shown centred at the top of the window (apps/web/src/components/EditionLabel.tsx).
           VITE_EDITION_LABEL: CUSTOM
 
       - name: Package installer
+        if: steps.check.outputs.skip != 'true'
         working-directory: apps/desktop
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
@@ -71,11 +119,48 @@ jobs:
           } 2>&1 | tee "$RUNNER_TEMP/package.log"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.check.outputs.skip != 'true'
         with:
-          name: redcolumn-custom-Setup-${{ github.run_number }}
+          name: redcolumn-custom-Setup-${{ steps.version.outputs.version }}
           path: apps/desktop/release/redcolumn-custom-Setup.exe
           if-no-files-found: error
           retention-days: 30
+
+      # The installed app's updater reads latest.yml from the newest release, downloads the installer
+      # it names (using the blockmap to fetch only what changed) and installs it when the app quits.
+      - name: Publish the release
+        if: steps.check.outputs.skip != 'true'
+        working-directory: apps/desktop/release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha=$(git rev-parse HEAD)
+          # latest.yml must describe this build, or the updater would offer the wrong version.
+          grep -q "^version: $VERSION" latest.yml
+          {
+            echo "Built from \`custom\` at $sha: the main project's code plus every \`change/*\` branch."
+            echo
+            echo "**Changes in this fork** (open fork-change issues):"
+            gh issue list --repo "$GITHUB_REPOSITORY" --label fork-change --state open --limit 50 --json number,title --jq '.[] | "- #\(.number) \(.title)"'
+            echo
+            echo "The installed redcolumn custom updates itself to this release. To install it fresh, download redcolumn-custom-Setup.exe below."
+          } > "$RUNNER_TEMP/notes.md"
+          gh release create "v$VERSION" redcolumn-custom-Setup.exe redcolumn-custom-Setup.exe.blockmap latest.yml \
+            --repo "$GITHUB_REPOSITORY" --target "$sha" \
+            --title "redcolumn custom $VERSION (${sha:0:12})" --notes-file "$RUNNER_TEMP/notes.md"
+
+      # Keep the newest five releases: the updater only needs the latest.
+      - name: Remove old releases
+        if: steps.check.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName --jq '.[5:][].tagName' |
+            while read -r tag; do gh release delete "$tag" --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag; done
 
       - name: Report a failed build
         if: failure()
