@@ -100,3 +100,9 @@ test('Preferences › Show Menu Bar toggles between the classic menu bar and the
   await expect(app.page.locator('.menubar .menubar-slot > .rb-tabs, .menubar .menubar-slot > .toolbar.tools')).toBeVisible();
   expect(app.errors).toEqual([]);
 });
+
+test('a build without an edition label shows none at the top of the window', async ({ app }) => {
+  // VITE_EDITION_LABEL is set only by the fork's installer build (CUSTOM); test builds leave it unset.
+  await expect(app.page.locator('.menubar')).toBeVisible();
+  await expect(app.page.getByTestId('edition-label')).toHaveCount(0);
+});

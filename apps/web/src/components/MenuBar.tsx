@@ -9,6 +9,8 @@ import { MEASURE_TOOLS } from './ToolBar';
 import { MenuSearch } from './MenuSearch';
 import { createPortal } from 'react-dom';
 import { MENUBAR_SLOT_ID, useSearchSlot } from './menubarSlot';
+import { EditionLabel } from './EditionLabel';
+import { EDITION_LABEL } from './editionLabel';
 import { settings, useSettings } from '../settings/settings';
 import type { PrefEntry } from './PreferencesDialog';
 
@@ -833,6 +835,7 @@ export function MenuBar({ commands, author, onAuthorChange, recents, profiles, a
 
   return (
     <div className={`menubar${showMenuBar ? ' classic' : ''}`} role="menubar">
+      {EDITION_LABEL && <EditionLabel />}
       {showMenuBar ? (
         <>
           <span className="brand-mark brand-static" aria-hidden="true">

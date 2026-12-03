@@ -7610,6 +7610,10 @@ msgstr "{size} Ko"
 msgid "{size} MB"
 msgstr "{size} Mo"
 
+#: apps/web/src/components/EditionLabel.tsx
+msgid "A custom build of redcolumn, not the official release"
+msgstr ""
+
 #: apps/web/src/components/EraseRegionsPanel.tsx apps/web/src/components/LabelRegionsPanel.tsx apps/web/src/components/ScaleRegionsPanel.tsx
 msgid "+ Draw box"
 msgstr "+ Tracer un cadre"
