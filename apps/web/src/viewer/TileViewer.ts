@@ -6,7 +6,10 @@ import { applyAffine, composeAffine, IDENTITY, invertAffine, rotationAffine, typ
 import { fitWidthView } from './fitWidthView';
 import { keepView, type KeepPlan } from './keepView';
 import { spreadRows } from './layout';
+import { axisAligned, backingSize, snapOffset, type DeviceSize } from './pixelGrid';
+import { settleWait, sharpCovers, sharpMatches, sharpRect, sharpWanted, type SharpImage } from './settleRender';
 import { LONG_PRESS_MS, LONG_PRESS_SLOP_PX, PenGuard, pinchStep, type Pt } from './gestures';
+import { EdgePanTracker, edgePanStep, type PanBounds } from './edgePan';
 
 export { spreadRows };
 
@@ -88,6 +91,11 @@ export interface ViewerDiagnostics {
   tilesRendered: number;
   /** Renders stopped because their tile or page left the view first. */
   cancelled: number;
+  /** Sharp renders (the visible part of a page at the screen's exact scale, once the view settles). */
+  sharpRendered: number;
+  avgSharpMs: number;
+  /** Sharp renders asked for or being drawn. */
+  sharpQueued: number;
 }
 
 /** What drawing a page has cost so far, learned from its renders. */
@@ -156,14 +164,19 @@ export interface ViewerOverlay {
   hitsMarkup?(pt: PagePoint, pageIndex: number): boolean;
   /** Page whose coordinates the overlay needs even when the pointer is over another sheet. */
   activePage(): number | null;
+  /** Whether the current drag gesture should pan the view when the pointer reaches its edge. */
+  canAutoPan?(): boolean;
   /** A press the overlay claimed was taken back (it became a pinch or a long press). */
   pointerCancel?(): void;
 }
 
 interface TileJob {
   key: string;
-  /** A tile; a whole page at the view's level; or a quick low-res page to show meanwhile. */
-  kind: 'tile' | 'page' | 'quick';
+  /**
+   * A tile; a whole page at the view's level; a quick low-res page to show meanwhile; or the visible
+   * part of a page at the screen's exact scale, once the view has settled.
+   */
+  kind: 'tile' | 'page' | 'quick' | 'sharp';
   pageIndex: number;
   scale: number;
   x: number;
@@ -284,6 +297,15 @@ export class TileViewer {
   /** Whole-page images by page; Map order doubles as LRU order. */
   private previews = new Map<number, PageImage>();
   private previewPixels = 0;
+  /** The latest sharp render of each page in view (settleRender.ts); counted in the page image budget. */
+  private sharp = new Map<number, SharpImage & { bitmap: ImageBitmap }>();
+  private sharpPixels = 0;
+  private sharpTimes: number[] = [];
+  private sharpRendered = 0;
+  /** What the view showed last frame, and when that last changed, to tell when it has settled. */
+  private settleKey = '';
+  private viewChangedAt = 0;
+  private settleTimer = 0;
   /** What each page has cost to draw, for scheduling and the slow-drawing prompt. */
   private costs = new Map<number, PageCost>();
   private costListeners = new Set<(cost: PageCost) => void>();
@@ -293,10 +315,19 @@ export class TileViewer {
   private tilesRendered = 0;
   private cancelled = 0;
   private resizeObserver: ResizeObserver;
+  /** Device pixels the canvas covers, as the browser last reported them; null where it does not. */
+  private deviceSize: DeviceSize | null = null;
+  /** Matches the current display scaling, to notice the window moving to a screen with another. */
+  private dprMedia: MediaQueryList | null = null;
   private drag: { x: number; y: number; panX: number; panY: number } | null = null;
   private overlay: ViewerOverlay | null = null;
   /** Page the overlay's current gesture is on. */
   private gesturePage: number | null = null;
+  /** Edge auto-pan state while an overlay drag gesture is active. */
+  private autoPan = new EdgePanTracker();
+  private autoPanFrame = 0;
+  private autoPanAt = 0;
+  private autoPanEvent: PointerEvent | null = null;
   /** Vertical scrollbar over the right edge of the canvas. */
   private scrollTrack: HTMLDivElement;
   private scrollThumb: HTMLDivElement;
@@ -348,8 +379,19 @@ export class TileViewer {
     private onStats: (s: ViewerStats) => void,
   ) {
     this.ctx = canvas.getContext('2d')!;
-    this.resizeObserver = new ResizeObserver(() => this.resize());
-    this.resizeObserver.observe(canvas);
+    this.resizeObserver = new ResizeObserver(([entry]) => {
+      const box = entry?.devicePixelContentBoxSize?.[0];
+      this.deviceSize = box ? { width: box.inlineSize, height: box.blockSize } : null;
+      this.resize();
+    });
+    // The device pixels the canvas covers, where the browser reports them (not Safari); this also
+    // reports a move to a screen with other scaling.
+    try {
+      this.resizeObserver.observe(canvas, { box: 'device-pixel-content-box' });
+    } catch {
+      this.resizeObserver.observe(canvas);
+    }
+    this.dprQuery();
     canvas.addEventListener('wheel', this.onWheel, { passive: false });
     canvas.addEventListener('pointerdown', this.onPointerDown);
     canvas.addEventListener('pointermove', this.onPointerMove);
@@ -379,7 +421,9 @@ export class TileViewer {
   }
 
   destroy() {
+    clearTimeout(this.settleTimer);
     this.resizeObserver.disconnect();
+    this.dprMedia?.removeEventListener('change', this.onDprChange);
     window.removeEventListener('nb-theme', this.onTheme);
     this.canvas.removeEventListener('wheel', this.onWheel);
     this.canvas.removeEventListener('pointerdown', this.onPointerDown);
@@ -390,6 +434,7 @@ export class TileViewer {
     this.canvas.removeEventListener('contextmenu', this.onContextMenu);
     this.canvas.removeEventListener('touchend', this.onTouchEnd);
     this.endLongPress();
+    this.stopAutoPan();
     cancelAnimationFrame(this.frame);
     this.scrollTrack.remove();
     this.clearTiles();
@@ -1077,6 +1122,7 @@ export class TileViewer {
     for (const p of this.previews.values()) p.bitmap.close();
     this.previews.clear();
     this.previewPixels = 0;
+    for (const i of [...this.sharp.keys()]) this.dropSharp(i);
   }
 
   /**
@@ -1095,6 +1141,7 @@ export class TileViewer {
     for (const i of set) {
       const p = this.previews.get(i);
       if (p) p.stale = true;
+      this.dropSharp(i);
       this.costs.delete(i);
     }
     this.invalidate();
@@ -1122,7 +1169,7 @@ export class TileViewer {
       pageMpx: prev?.pageMpx ?? 0,
       fromCopy: r.fromCopy,
     };
-    if (job.kind !== 'tile') {
+    if (job.kind === 'page' || job.kind === 'quick') {
       cost.pageMs = r.ms - r.parseMs;
       cost.pageMpx = (job.w * job.h) / 1e6;
     }
@@ -1140,19 +1187,53 @@ export class TileViewer {
     }
     this.previews.set(pageIndex, image);
     this.previewPixels += image.bitmap.width * image.bitmap.height;
+    this.evictPages(pageIndex);
+  }
+
+  /** Drops the least recently drawn page images (not `keep`'s, nor the focused page's) beyond the budget. */
+  private evictPages(keep: number) {
     for (const [i, p] of this.previews) {
-      if (this.previewPixels <= PAGE_BUDGET_PX) break;
-      if (i === pageIndex || i === this.pageIndex) continue;
+      if (this.previewPixels + this.sharpPixels <= PAGE_BUDGET_PX) break;
+      if (i === keep || i === this.pageIndex) continue;
       this.previewPixels -= p.bitmap.width * p.bitmap.height;
       p.bitmap.close();
       this.previews.delete(i);
     }
   }
 
+  /** Keeps a finished sharp render, in place of the page's last one. */
+  private keepSharp(job: TileJob, bitmap: ImageBitmap) {
+    this.dropSharp(job.pageIndex);
+    this.sharp.set(job.pageIndex, { bitmap, scale: job.scale, thinLines: this.thinLines, x: job.x, y: job.y, w: job.w, h: job.h });
+    this.sharpPixels += bitmap.width * bitmap.height;
+    this.evictPages(job.pageIndex);
+  }
+
+  private dropSharp(pageIndex: number) {
+    const img = this.sharp.get(pageIndex);
+    if (!img) return;
+    this.sharpPixels -= img.bitmap.width * img.bitmap.height;
+    img.bitmap.close();
+    this.sharp.delete(pageIndex);
+  }
+
+  /** Watches for the display scaling changing (the window moved to another screen), once per scaling. */
+  private dprQuery() {
+    this.dprMedia?.removeEventListener('change', this.onDprChange);
+    this.dprMedia = window.matchMedia?.(`(resolution: ${window.devicePixelRatio || 1}dppx)`) ?? null;
+    this.dprMedia?.addEventListener('change', this.onDprChange);
+  }
+
+  private onDprChange = () => {
+    this.dprQuery();
+    this.resize();
+  };
+
   private resize() {
     const dpr = window.devicePixelRatio || 1;
-    const w = Math.round(this.canvas.clientWidth * dpr);
-    const h = Math.round(this.canvas.clientHeight * dpr);
+    // The CSS size unrounded (clientWidth rounds), so the backing store matches the pixels covered.
+    const rect = this.canvas.getBoundingClientRect();
+    const { width: w, height: h } = backingSize(rect, dpr, this.deviceSize);
     if (w === this.canvas.width && h === this.canvas.height) return;
     // Resizing a canvas clears it. ResizeObserver runs after the frame's animation callbacks and
     // before paint, so redrawing in the next frame would paint the cleared canvas: a flash while a
@@ -1218,6 +1299,16 @@ export class TileViewer {
       if (centre !== null) this.pageIndex = centre;
     }
 
+    const settleKey = `${this.zoom}:${this.panX}:${this.panY}:${this.turns}:${cw}:${ch}:${dpr}:${this.mode}`;
+    if (settleKey !== this.settleKey) {
+      this.settleKey = settleKey;
+      this.viewChangedAt = performance.now();
+    }
+    /** Sharp renders the pages in view would take, once the view settles and their levels are drawn. */
+    const sharpJobs: TileJob[] = [];
+    /** Pages in view, whose sharp images are kept. */
+    const shown = new Set<number>();
+
     const wanted: TileJob[] = [];
     this.sawFailed = false;
     /** Every render this frame still needs, coming or not: renders in flight for anything else are stopped. */
@@ -1226,6 +1317,17 @@ export class TileViewer {
     const drawn: Placed[] = [];
     const screenToWorld = (sx: number, sy: number): PagePoint => [(sx - this.panX) / this.zoom, (sy - this.panY) / this.zoom];
     const viewCorners = [screenToWorld(0, 0), screenToWorld(cw, 0), screenToWorld(cw, ch), screenToWorld(0, ch)];
+    /**
+     * The pan for a page placed by `m`, nudged (by under half a device pixel) so the page's corner
+     * falls on a whole device pixel: its images are then copied pixel for pixel, not blended across
+     * neighbours. Its markups use the same pan, so they stay on the drawing. Stitched sheets meet
+     * along match lines, and nudging each on its own could open a pixel between them: they keep
+     * the view's pan.
+     */
+    const pagePan = (m: Affine): [number, number] => this.mode === 'stitch' ? [this.panX, this.panY] : [
+      this.panX + snapOffset(this.panX + m[4] * this.zoom, dpr),
+      this.panY + snapOffset(this.panY + m[5] * this.zoom, dpr),
+    ];
 
     for (const p of this.placements) {
       const size = this.doc.pages[p.pageIndex];
@@ -1250,7 +1352,7 @@ export class TileViewer {
       const poly = clipPolygon(size.width, size.height, p.clips, p.region);
       ctx.save();
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.translate(this.panX, this.panY);
+      ctx.translate(...pagePan(m));
       ctx.scale(this.zoom, this.zoom);
       ctx.transform(m[0], m[1], m[2], m[3], m[4], m[5]);
       ctx.beginPath();
@@ -1301,8 +1403,9 @@ export class TileViewer {
           want({ key: `${p.pageIndex}:quick${thin}`, kind: 'quick', pageIndex: p.pageIndex, scale: q, x: 0, y: 0, w: Math.ceil(size.width * q), h: Math.ceil(size.height * q), dist: -1 });
         }
         const tilePts = TILE / s;
-        // Rotated tiles leave hairline seams at their edges; overdraw each by one device pixel.
-        const bleed = 1 / (pxPerPoint * dpr);
+        // Tiles turned at an angle leave hairline seams at their edges; overdraw each by one device
+        // pixel. Only those: stretching a tile by a pixel blurs all of it.
+        const bleed = axisAligned(m) ? 0 : 1 / (pxPerPoint * dpr);
         for (let ty = Math.floor(y0 / tilePts); ty * tilePts < y1; ty++) {
           for (let tx = Math.floor(x0 / tilePts); tx * tilePts < x1; tx++) {
             const dx = tx * TILE;
@@ -1325,10 +1428,27 @@ export class TileViewer {
           }
         }
       }
+
+      // Over the level's images: the visible part at the screen's exact scale, drawn pixel for pixel.
+      const exact = pxPerPoint * dpr;
+      shown.add(p.pageIndex);
+      let sharp = this.sharp.get(p.pageIndex);
+      if (sharp && !sharpMatches(sharp, exact, this.thinLines)) {
+        this.dropSharp(p.pageIndex);
+        sharp = undefined;
+      }
+      if (sharp) ctx.drawImage(sharp.bitmap, sharp.x / exact, sharp.y / exact, sharp.w / exact, sharp.h / exact);
+      if (sharpWanted({ ladder: s, exact, heavy: objectHeavy(this.costs.get(p.pageIndex)), axisAligned: axisAligned(m), stitched: this.mode === 'stitch' })) {
+        const r = sharpRect(x0, y0, x1, y1, size, exact);
+        if (r && !(sharp && sharpCovers(sharp, r))) {
+          sharpJobs.push({ key: `${p.pageIndex}:sharp:${exact}:${r.x}:${r.y}:${r.w}:${r.h}${thin}`, kind: 'sharp', pageIndex: p.pageIndex, scale: exact, ...r, dist: pageDist });
+        }
+      }
       ctx.filter = 'none';
       ctx.restore();
       drawn.push(p);
     }
+    for (const i of [...this.sharp.keys()]) if (!shown.has(i)) this.dropSharp(i);
 
     // Markups draw after every sheet's content, unclipped: a comment can hang past the page edge
     // (as Revu draws it), and in a stitched view a measurement or cloud spanning a match line shows
@@ -1337,7 +1457,7 @@ export class TileViewer {
       const m = p.toWorld;
       ctx.save();
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.translate(this.panX, this.panY);
+      ctx.translate(...pagePan(m));
       ctx.scale(this.zoom, this.zoom);
       ctx.transform(m[0], m[1], m[2], m[3], m[4], m[5]);
       this.overlay?.draw(ctx, p.pageIndex, this.zoom * p.scale);
@@ -1374,10 +1494,24 @@ export class TileViewer {
     }
     if (this.rulerUnits) this.drawRulers(dpr, cw, ch);
 
-    // Tiles still to come: say so, as a blank page reads as broken.
+    // Tiles still to come: say so, as a blank page reads as broken. A sharp render is not awaited.
     this.retryBox = null;
-    if (wanted.length + this.inFlight.size > 0) this.drawLoading(dpr, cw, ch);
+    const levelBusy = wanted.length > 0 || [...this.inFlight.keys()].some((k) => !k.includes(':sharp:'));
+    if (levelBusy) this.drawLoading(dpr, cw, ch);
     else if (this.sawFailed) this.drawProblem(dpr, cw, ch);
+
+    // Last of all, one sharp render at a time, once the view has been still and every level image
+    // it needs has arrived. Anything that changes it stops it, as it is no longer needed.
+    clearTimeout(this.settleTimer);
+    const wait = settleWait(performance.now(), this.viewChangedAt);
+    if (sharpJobs.length && wait > 0) this.settleTimer = window.setTimeout(() => this.invalidate(), wait + 1);
+    else if (sharpJobs.length && !levelBusy) {
+      const job = sharpJobs.sort((a, b) => a.dist - b.dist).find((j) => !this.failed.has(j.key));
+      if (job) {
+        needed.add(job.key);
+        if (!this.inFlight.has(job.key)) wanted.push(job);
+      }
+    }
 
     wanted.sort((a, b) => a.dist - b.dist);
     this.queue = wanted;
@@ -1709,12 +1843,14 @@ export class TileViewer {
       doc
         .renderTile(job.pageIndex, job.scale, job.x, job.y, job.w, job.h, { thinLines: this.thinLines, copy: true, signal: control.signal })
         .then((r) => {
-          this.recordTime(r.ms);
+          if (job.kind === 'sharp') this.recordSharp(r.ms);
+          else this.recordTime(r.ms);
           if (gen !== this.generation) return r.bitmap.close();
           // Stopped too late to save the work: what it cost still counts.
           this.learn(job, r);
           if (control.signal.aborted) return r.bitmap.close();
-          if (job.kind === 'tile') {
+          if (job.kind === 'sharp') this.keepSharp(job, r.bitmap);
+          else if (job.kind === 'tile') {
             this.tiles.set(job.key, r.bitmap);
             this.tilePixels += r.bitmap.width * r.bitmap.height;
             this.evict();
@@ -1759,6 +1895,12 @@ export class TileViewer {
     if (this.tileTimes.length > 50) this.tileTimes.shift();
   }
 
+  private recordSharp(ms: number) {
+    this.sharpRendered++;
+    this.sharpTimes.push(ms);
+    if (this.sharpTimes.length > 50) this.sharpTimes.shift();
+  }
+
   /**
    * Reports the view to the app only when something it shows changed: this runs every frame, and
    * each report re-renders the app.
@@ -1782,13 +1924,19 @@ export class TileViewer {
 
   diagnostics(): ViewerDiagnostics {
     const times = this.tileTimes;
+    const avg = (t: number[]) => (t.length ? t.reduce((a, b) => a + b, 0) / t.length : 0);
+    const sharpQueued = this.queue.filter((j) => j.kind === 'sharp').length + [...this.inFlight.keys()].filter((k) => k.includes(':sharp:')).length;
     return {
       cachedTiles: this.tiles.size,
-      queuedTiles: this.queue.length + this.inFlight.size,
+      // Level renders only: a sharp render is extra, counted on its own.
+      queuedTiles: this.queue.length + this.inFlight.size - sharpQueued,
       lastTileMs: times.at(-1) ?? 0,
-      avgTileMs: times.length ? times.reduce((a, b) => a + b, 0) / times.length : 0,
+      avgTileMs: avg(times),
       tilesRendered: this.tilesRendered,
       cancelled: this.cancelled,
+      sharpRendered: this.sharpRendered,
+      avgSharpMs: avg(this.sharpTimes),
+      sharpQueued,
     };
   }
 
@@ -1968,6 +2116,7 @@ export class TileViewer {
     // Middle button always pans, as in CAD tools.
     if (e.button === 0 && this.doc && this.overlay?.pointerDown(e, this.clientToPage(e.clientX, e.clientY, page), page)) {
       this.gesturePage = page;
+      this.startAutoPan(e);
       return;
     }
     this.drag = { x: e.clientX, y: e.clientY, panX: this.panX, panY: this.panY };
@@ -2002,6 +2151,7 @@ export class TileViewer {
     }
     if (this.gesturePage !== null) {
       this.overlay?.pointerMove(e, this.clientToPage(e.clientX, e.clientY, this.gesturePage), this.gesturePage);
+      this.updateAutoPan(e);
       return;
     }
     if (!this.drag) {
@@ -2060,11 +2210,81 @@ export class TileViewer {
     if (this.gesturePage !== null) {
       const page = this.gesturePage;
       this.gesturePage = null;
+      this.stopAutoPan();
       this.overlay?.pointerUp(e, this.clientToPage(e.clientX, e.clientY, page), page);
       return;
     }
     this.drag = null;
     this.canvas.style.cursor = this.navTool === 'pan' ? 'grab' : '';
+  };
+
+  // --- Edge auto-pan -------------------------------------------------------------------------
+
+  private panBounds(): PanBounds {
+    const inset = this.rulerUnits ? RULER : 0;
+    return { minX: inset, maxX: this.canvas.clientWidth, minY: inset, maxY: this.canvas.clientHeight };
+  }
+
+  private startAutoPan(e: PointerEvent) {
+    this.stopAutoPan();
+    const r = this.canvas.getBoundingClientRect();
+    this.autoPan.reset(e.clientX - r.left, e.clientY - r.top, this.panBounds());
+    this.autoPanEvent = e;
+  }
+
+  private updateAutoPan(e: PointerEvent) {
+    this.autoPanEvent = e;
+    const r = this.canvas.getBoundingClientRect();
+    const bounds = this.panBounds();
+    const x = e.clientX - r.left;
+    const y = e.clientY - r.top;
+    this.autoPan.update(x, y, bounds);
+    if (!this.overlay?.canAutoPan?.()) {
+      this.stopAutoPanLoop();
+      return;
+    }
+    const { vx, vy } = this.autoPan.velocity(x, y, bounds);
+    if (vx === 0 && vy === 0) {
+      this.stopAutoPanLoop();
+      return;
+    }
+    if (!this.autoPanFrame) {
+      this.autoPanAt = 0;
+      this.autoPanFrame = requestAnimationFrame(this.onAutoPanFrame);
+    }
+  }
+
+  private stopAutoPanLoop() {
+    if (this.autoPanFrame) {
+      cancelAnimationFrame(this.autoPanFrame);
+      this.autoPanFrame = 0;
+    }
+  }
+
+  private stopAutoPan() {
+    this.stopAutoPanLoop();
+    this.autoPanEvent = null;
+  }
+
+  private onAutoPanFrame = (now: number) => {
+    this.autoPanFrame = 0;
+    const e = this.autoPanEvent;
+    if (!e || this.gesturePage === null || !this.doc || !this.overlay?.canAutoPan?.()) return;
+    const dt = this.autoPanAt > 0 ? Math.max(0, (now - this.autoPanAt) / 1000) : 0;
+    this.autoPanAt = now;
+    const r = this.canvas.getBoundingClientRect();
+    const vel = this.autoPan.velocity(e.clientX - r.left, e.clientY - r.top, this.panBounds());
+    if (vel.vx === 0 && vel.vy === 0) return;
+    if (dt > 0) {
+      const step = edgePanStep({ x: this.panX, y: this.panY }, vel, dt, this.scrollRange('x'), this.scrollRange('y'));
+      if (!step.changed) return;
+      this.panX = step.panX;
+      this.panY = step.panY;
+      this.trackPointer(e);
+      this.overlay.pointerMove(e, this.clientToPage(e.clientX, e.clientY, this.gesturePage), this.gesturePage);
+      this.invalidate();
+    }
+    this.autoPanFrame = requestAnimationFrame(this.onAutoPanFrame);
   };
 
   // --- Touch ---------------------------------------------------------------------------------
@@ -2081,6 +2301,7 @@ export class TileViewer {
       this.endLongPress();
       if (this.gesturePage !== null) {
         this.gesturePage = null;
+        this.stopAutoPan();
         this.overlay?.pointerCancel?.();
       }
       this.drag = null;
@@ -2147,6 +2368,7 @@ export class TileViewer {
       // The press becomes the menu, not a drag or a markup.
       if (this.gesturePage !== null) {
         this.gesturePage = null;
+        this.stopAutoPan();
         this.overlay?.pointerCancel?.();
       }
       this.drag = null;
@@ -2186,6 +2408,7 @@ export class TileViewer {
     lp.fired = true;
     if (this.gesturePage !== null) {
       this.gesturePage = null;
+      this.stopAutoPan();
       this.overlay?.pointerCancel?.();
     }
     this.drag = null;
