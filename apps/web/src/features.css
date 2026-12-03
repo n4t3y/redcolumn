@@ -118,6 +118,14 @@
   display: block;
 }
 
+/*
+ * .btn.flat's 0 6px padding is more specific than the padding: 0 above. It would leave a 22 px
+ * layout button 8 px across for its 14 px icon, squashing it.
+ */
+.btn.flat.pagenav-layout-btn {
+  padding: 0;
+}
+
 /* The ⌃ menu: the controls the strip has no room for. */
 .pagenav-more {
   position: relative;
