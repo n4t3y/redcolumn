@@ -802,8 +802,7 @@ test.describe('Page Strip Size', () => {
     expect(after.strip.width).toBeCloseTo(before.strip.width, 0);
     // Text, icons, the page box and the Scale list keep the size of the rest of the interface.
     expect(after.font).toBe(before.font);
-    // The layout icons are drawn 14 × 14 px (layoutIcon in PageNav.tsx). At 100% the button's padding
-    // leaves them 8 px wide; at 150% there is room for the whole icon, at the same height.
+    // The layout icons are drawn 14 × 14 px (layoutIcon in PageNav.tsx) and stay that size.
     expect(after.icon.width).toBeCloseTo(14, 0);
     expect(after.icon.height).toBeCloseTo(14, 0);
     expect(after.icon.height).toBeCloseTo(before.icon.height, 0);
