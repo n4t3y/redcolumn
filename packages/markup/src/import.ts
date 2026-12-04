@@ -990,10 +990,57 @@ function fromRaw(a: ImportableAnnotation, r: PdfDictValue, toPage: (x: number, y
       return [{ type: 'rect', points: innerBox(), filled: true, style: { ...base, ...fill } }];
     }
     case 'Circle': {
+      /**
+       * Bluebeam's turned arc (/Rotation, clockwise degrees): the ellipse is the box before turning
+       * (the appearance's /BBox) less /RD, about the middle of /Rect, turned; the arc runs from
+       * /Angle1 to /Angle2 on it. A quarter turn, or an arc of a circle, is still an elliptical arc;
+       * our arcs cannot be turned otherwise, so the curve is kept as a polyline along it.
+       */
+      const arcTurned = (): Found | null => {
+        const turn = num(r.Rotation) ?? 0;
+        const ab = nums(r.APBBox);
+        if (turn % 360 === 0 || ab.length !== 4 || rect.length !== 4) return null;
+        const [l, t, rr, bt] = rd.length === 4 ? rd : [0, 0, 0, 0];
+        const urx = (Math.abs(ab[2]! - ab[0]!) - l! - rr!) / 2;
+        const ury = (Math.abs(ab[3]! - ab[1]!) - t! - bt!) / 2;
+        if (!(urx > 0 && ury > 0)) return null;
+        const ucx = (rect[0]! + rect[2]!) / 2;
+        const ucy = (rect[1]! + rect[3]!) / 2;
+        const th = (-turn * Math.PI) / 180;
+        const on = (deg: number): Point => {
+          const a = (deg * Math.PI) / 180;
+          const x = urx * Math.cos(a);
+          const y = ury * Math.sin(a);
+          return toPage(ucx + x * Math.cos(th) - y * Math.sin(th), ucy + x * Math.sin(th) + y * Math.cos(th));
+        };
+        const c = toPage(ucx, ucy);
+        const vx = [on(0)[0] - c[0], on(0)[1] - c[1]] as const;
+        const vy = [on(90)[0] - c[0], on(90)[1] - c[1]] as const;
+        const along = (v: readonly [number, number]) => Math.min(Math.abs(v[0]), Math.abs(v[1])) <= 1e-6 * Math.hypot(v[0], v[1]);
+        const round = Math.abs(urx - ury) <= 1e-6 * Math.max(urx, ury);
+        const a1 = num(r.Angle1) ?? 0;
+        const a2 = num(r.Angle2) ?? 360;
+        if (round || (along(vx) && along(vy))) {
+          const hx = round ? Math.hypot(vx[0], vx[1]) : Math.abs(vx[0]) + Math.abs(vy[0]);
+          const hy = round ? Math.hypot(vy[0], vy[1]) : Math.abs(vx[1]) + Math.abs(vy[1]);
+          const angle = (u: Point) => ((((Math.atan2(-(u[1] - c[1]) / hy, (u[0] - c[0]) / hx) * 180) / Math.PI) % 360) + 360) % 360;
+          const points: Point[] = [
+            [c[0] - hx, c[1] - hy],
+            [c[0] + hx, c[1] + hy],
+          ];
+          return { type: 'ellipticalArc', points, filled: false, style: { ...base, ...caps }, extra: { arcAngles: [angle(on(a1)), angle(on(a2))] } };
+        }
+        let sweep = (a2 - a1) % 360;
+        if (sweep <= 0) sweep += 360;
+        const n = Math.max(8, Math.ceil(sweep / 5));
+        return { type: 'polyline', points: Array.from({ length: n + 1 }, (_, k) => on(a1 + (sweep * k) / n)), filled: false, style: { ...base, ...caps } };
+      };
       const [p, q] = innerBox() as [Point, Point];
       const cx = (p[0] + q[0]) / 2;
       const cy = (p[1] + q[1]) / 2;
       if (intent === 'CircleArc') {
+        const turnedArc = arcTurned();
+        if (turnedArc) return [turnedArc];
         // Bluebeam's arc: part of the ellipse in Rect less /RD, from /Angle1 to /Angle2 (in user
         // space). Each angle's point on the ellipse gives the same angle on the page's ellipse.
         const box = rect.length === 4 ? rect : null;
