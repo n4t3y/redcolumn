@@ -1,8 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { PdfName, type PageMatrix, type PdfDictValue, type PdfExtras } from './bluebeam.ts';
+import { PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber, degrees } from 'pdf-lib';
+import { APP_DATA_KEY, PdfName, type PageMatrix, type PdfDictValue, type PdfExtras } from './bluebeam.ts';
 import { importAnnotations, type ImportableAnnotation } from './import.ts';
-import type { Markup, Point } from './model.ts';
+import { DEFAULT_STYLES, rotatePoint, rotationCentre, type Markup, type Point } from './model.ts';
+import { ellipticalArcPoints } from './geometry.ts';
+import { exportWithAnnotations } from './export.ts';
+import { readPdfExtras } from './pdfExtras.ts';
 
 // A page 100 high: page (x, y) is user (x, 100 - y).
 const matrix: PageMatrix = [1, 0, 0, -1, 0, 100];
@@ -39,39 +43,146 @@ function arc(rect: number[], box: number[], rotation: number): Markup {
 }
 
 const round6 = (v: number) => Math.round(v * 1e6) / 1e6 + 0;
-const rounded = (ps: readonly Point[]) => ps.map((p) => p.map(round6));
+const rounded = (ps: readonly Point[]): Point[] => ps.map(([x, y]) => [round6(x), round6(y)]);
 
-test('a quarter-turned Bluebeam arc is an elliptical arc in its turned box', () => {
-  // A 10 x 20 ellipse about (10, 5), turned 90° clockwise: 20 wide and 10 high on the page, about
-  // page (10, 95). Its arc from 0° to 90° now runs from the bottom (270°) round to the right (0°).
+/** Where an arc starts and ends as drawn on the page: its path on its box, turned about the box's middle. */
+function drawnEnds(m: Markup): Point[] {
+  const path = ellipticalArcPoints(m);
+  const c = rotationCentre(m);
+  return rounded([path[0]!, path[path.length - 1]!].map((p) => rotatePoint(p, c, m.rotation ?? 0)));
+}
+
+/** The middle of an arc as drawn on the page. */
+function drawnMiddle(m: Markup): Point {
+  const [a1, a2] = m.arcAngles!;
+  const mid = a1 + ((((a2 - a1) % 360) + 360) % 360) / 2;
+  const path = ellipticalArcPoints({ ...m, arcAngles: [mid, mid] });
+  return rounded([rotatePoint(path[0]!, rotationCentre(m), m.rotation ?? 0)])[0]!;
+}
+
+test('a quarter-turned Bluebeam arc is an elliptical arc turned a quarter', () => {
+  // A 10 x 20 ellipse about user (10, 5), page (10, 95), turned 90° clockwise. Its arc from 0° to
+  // 90° starts 5 from the centre along user x turned clockwise (user down, page down) and ends 10
+  // along user y turned (user right).
   const m = arc([0, 0, 20, 10], [0, 0, 10, 20], 90);
   assert.equal(m.type, 'ellipticalArc');
-  assert.deepEqual(rounded(m.points), [[0, 90], [20, 100]]);
-  assert.deepEqual(m.arcAngles!.map(round6), [270, 0]);
+  assert.equal(m.rotation, 90);
+  assert.deepEqual(rounded(m.points), [[5, 85], [15, 105]]);
+  assert.deepEqual(m.arcAngles!.map(round6), [0, 90]);
+  assert.deepEqual(drawnEnds(m), [toPage(10, 0), toPage(20, 5)]);
 });
 
-test('a turned arc of a circle is an elliptical arc with its angles turned', () => {
-  // A circle of radius 5 about (5, 5), turned 45° clockwise: the arc from 0° to 90° is now from -45° to 45°.
+test('a turned arc of a circle keeps its turn', () => {
+  const h = Math.SQRT1_2;
+  // A circle of radius 5 about (5, 5), turned 45° clockwise: the arc from 0° to 90° now runs from
+  // (5h, -5h) to (5h, 5h) from the centre.
   const m = arc([0, 0, 10, 10], [0, 0, 10, 10], 45);
   assert.equal(m.type, 'ellipticalArc');
-  assert.deepEqual(rounded(m.points), [[0, 90], [10, 100]]);
-  assert.deepEqual(m.arcAngles!.map(round6), [315, 45]);
+  assert.equal(m.rotation, 45);
+  assert.deepEqual(m.arcAngles!.map(round6), [0, 90]);
+  assert.deepEqual(drawnEnds(m), rounded([toPage(5 + 5 * h, 5 - 5 * h), toPage(5 + 5 * h, 5 + 5 * h)]));
 });
 
-test('an ellipse arc at any other turn is kept as a polyline along the turned curve', () => {
+test('an ellipse arc at any turn is an elliptical arc with that turn', () => {
   // A 10 x 20 ellipse (radii 5 and 10) turned 45° clockwise about the middle of its bounds, (s, s).
   const s = 15 / Math.SQRT2;
-  const m = arc([0, 0, 2 * s, 2 * s], [0, 0, 10, 20], 45);
-  assert.equal(m.type, 'polyline');
-  // 90° of arc in 5° steps: 18 segments.
-  assert.equal(m.points.length, 19);
   const h = Math.SQRT1_2;
+  const m = arc([0, 0, 2 * s, 2 * s], [0, 0, 10, 20], 45);
+  assert.equal(m.type, 'ellipticalArc');
+  assert.equal(m.rotation, 45);
+  // Its box before the turn, about page (s, 100 - s).
+  assert.deepEqual(rounded(m.points), rounded([[s - 5, 100 - s - 10], [s + 5, 100 - s + 10]]));
+  assert.deepEqual(m.arcAngles!.map(round6), [0, 90]);
   // 0° is (5, 0) from the centre, turned to (5h, -5h); 90° is (0, 10), turned to (10h, 10h).
-  assert.deepEqual(rounded([m.points[0]!, m.points[18]!]), rounded([toPage(s + 5 * h, s - 5 * h), toPage(s + 10 * h, s + 10 * h)]));
-  // Every point is on the ellipse: turned back 45° anticlockwise, (x / 5)² + (y / 10)² = 1.
-  for (const [px, py] of m.points) {
-    const [ux, uy] = [px - s, 100 - py - s];
-    const [x, y] = [ux * h - uy * h, ux * h + uy * h];
-    assert.ok(Math.abs((x / 5) ** 2 + (y / 10) ** 2 - 1) < 1e-9);
-  }
+  assert.deepEqual(drawnEnds(m), rounded([toPage(s + 5 * h, s - 5 * h), toPage(s + 10 * h, s + 10 * h)]));
 });
+
+const turnedArc = (rotation: number): Markup => ({
+  id: 'arc1',
+  type: 'ellipticalArc',
+  pageIndex: 0,
+  points: [[100, 100], [140, 120]],
+  arcAngles: [0, 90],
+  rotation,
+  style: { ...DEFAULT_STYLES.ellipticalArc },
+  status: 'none',
+  author: '',
+  createdAt: 1,
+  modifiedAt: 1,
+});
+
+async function exportedArc(m: Markup, pageTurn = 0) {
+  const doc = await PDFDocument.create();
+  const page = doc.addPage([400, 400]);
+  if (pageTurn) page.setRotation(degrees(pageTurn));
+  const bytes = await exportWithAnnotations((await doc.save()).buffer as ArrayBuffer, [m]);
+  const out = await PDFDocument.load(bytes);
+  const annot = out.context.lookup(out.getPage(0).node.Annots()!.get(0), PDFDict);
+  const num = (k: string) => annot.lookup(PDFName.of(k), PDFNumber).asNumber();
+  const nums = (k: string) => annot.lookup(PDFName.of(k), PDFArray).asArray().map((n) => (n as PDFNumber).asNumber());
+  return { bytes, annot, num, nums };
+}
+
+/** Reads an exported arc back as a Bluebeam one: from its PDF keys, without our own copy of it. */
+async function reimported(bytes: Uint8Array): Promise<Markup> {
+  const extras = (await readPdfExtras(bytes))!;
+  const page = extras.pages[0]!;
+  const raw = { ...page.annots[0]! };
+  delete raw[APP_DATA_KEY];
+  const [a, b, c, d, e, f] = page.matrix;
+  const det = a * d - b * c;
+  // User space → page space: the page's matrix undone.
+  const toPage = (x: number, y: number): Point => [(d * (x - e) - c * (y - f)) / det, (-b * (x - e) + a * (y - f)) / det];
+  const rect = raw.Rect as number[];
+  const [p, q] = [toPage(rect[0]!, rect[1]!), toPage(rect[2]!, rect[3]!)];
+  const annotation: ImportableAnnotation = {
+    index: 0,
+    subtype: 'Circle',
+    rect: { x: Math.min(p[0], q[0]), y: Math.min(p[1], q[1]), w: Math.abs(q[0] - p[0]), h: Math.abs(q[1] - p[1]) },
+    color: '#ff0000',
+    interior: null,
+    opacity: 1,
+    borderWidth: DEFAULT_STYLES.ellipticalArc.width,
+    contents: '',
+    author: '',
+    intent: 'CircleArc',
+    cloudy: false,
+    da: '',
+    appData: '',
+    flags: 4,
+    vertices: [],
+    ink: [],
+    line: null,
+    link: null,
+  };
+  const { markups } = importAnnotations(0, [annotation], () => null, { ...extras, pages: [{ ...page, annots: [raw] }] });
+  assert.equal(markups.length, 1);
+  return markups[0]!;
+}
+
+test('a turned arc is written as Bluebeam keeps one: its ellipse before the turn, the turn and its angles', async () => {
+  // A 40 x 20 box about page (120, 110), user (120, 290), turned a quarter clockwise.
+  const { num, nums } = await exportedArc(turnedArc(90));
+  assert.equal(num('Rotation'), 90);
+  assert.equal(round6(num('Angle1')), 0);
+  assert.equal(round6(num('Angle2')), 90);
+  // Rect less RD is the ellipse before the turn, about the same middle.
+  const rect = nums('Rect');
+  const rd = nums('RD');
+  assert.deepEqual([rect[0]! + rd[0]!, rect[1]! + rd[3]!, rect[2]! - rd[2]!, rect[3]! - rd[1]!].map(round6), [100, 280, 140, 300]);
+  // And holds the turned arc, 20 wide and 40 high on the page.
+  assert.ok(rect[1]! <= 270 && rect[3]! >= 310, `${rect}`);
+});
+
+for (const [turn, pageTurn] of [[90, 0], [30, 0], [200, 0], [30, 90], [90, 90]] as const) {
+  test(`a turned arc reads back the same from Bluebeam's keys (turned ${turn}°, page turned ${pageTurn}°)`, async () => {
+    const m = turnedArc(turn);
+    const back = await reimported((await exportedArc(m, pageTurn)).bytes);
+    assert.equal(back.type, 'ellipticalArc');
+    assert.deepEqual(drawnEnds(back), drawnEnds(m));
+    // The same curve between them: its middle as drawn. (An arc turned with its page comes back
+    // upright on it, its box's sides swapped, which draws the same.)
+    assert.deepEqual(drawnMiddle(back), drawnMiddle(m));
+    if ((turn - pageTurn) % 360) assert.equal(back.rotation, turn);
+  });
+}
