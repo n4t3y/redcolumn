@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber, degrees } from 'pdf-lib';
+import { PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFNumber, degrees } from 'pdf-lib';
 import { APP_DATA_KEY, PdfName, type PageMatrix, type PdfDictValue, type PdfExtras } from './bluebeam.ts';
 import { importAnnotations, type ImportableAnnotation } from './import.ts';
 import { DEFAULT_STYLES, rotatePoint, rotationCentre, type Markup, type Point } from './model.ts';
 import { ellipticalArcPoints } from './geometry.ts';
 import { exportWithAnnotations } from './export.ts';
 import { readPdfExtras } from './pdfExtras.ts';
+import { assertValidPdf } from '../test/qpdf.ts';
 
 // A page 100 high: page (x, y) is user (x, 100 - y).
 const matrix: PageMatrix = [1, 0, 0, -1, 0, 100];
@@ -116,6 +117,7 @@ async function exportedArc(m: Markup, pageTurn = 0) {
   const page = doc.addPage([400, 400]);
   if (pageTurn) page.setRotation(degrees(pageTurn));
   const bytes = await exportWithAnnotations((await doc.save()).buffer as ArrayBuffer, [m]);
+  assertValidPdf(bytes, `turned arc ${m.rotation ?? 0}° on a page turned ${pageTurn}°`);
   const out = await PDFDocument.load(bytes);
   const annot = out.context.lookup(out.getPage(0).node.Annots()!.get(0), PDFDict);
   const num = (k: string) => annot.lookup(PDFName.of(k), PDFNumber).asNumber();
@@ -186,3 +188,76 @@ for (const [turn, pageTurn] of [[90, 0], [30, 0], [200, 0], [30, 90], [90, 90]] 
     if ((turn - pageTurn) % 360) assert.equal(back.rotation, turn);
   });
 }
+
+/**
+ * A turned arc as Bluebeam Revu writes one (page 400 x 400): a 40 x 20 ellipse about user (120, 290),
+ * turned 30° clockwise, from 0° to 90°. Its /Rect holds the turned arc; its appearance's /BBox is the
+ * ellipse's box before the turn.
+ */
+async function revuTurnedArc() {
+  const doc = await PDFDocument.create();
+  const page = doc.addPage([400, 400]);
+  const ctx = doc.context;
+  const ap = ctx.register(ctx.flateStream('', { Type: 'XObject', Subtype: 'Form', BBox: [100, 280, 140, 300] }));
+  const arc = ctx.register(
+    ctx.obj({ Type: 'Annot', Subtype: 'Circle', IT: 'CircleArc', C: [1, 0, 0], NM: PDFHexString.fromText('ARC'), Angle1: 0, Angle2: 90, Rotation: 30, RD: [0, 0, 0, 0], Rect: [97, 268, 143, 312], AP: { N: ap } }),
+  );
+  page.node.set(PDFName.of('Annots'), ctx.obj([arc]));
+  const bytes = await doc.save();
+  const extras = (await readPdfExtras(bytes))!;
+  const annotation: ImportableAnnotation = {
+    index: 0,
+    objectNumber: arc.objectNumber,
+    subtype: 'Circle',
+    // Rect on the page (y down): 46 x 44 from (97, 400 - 312).
+    rect: { x: 97, y: 88, w: 46, h: 44 },
+    color: '#ff0000',
+    interior: null,
+    opacity: 1,
+    borderWidth: 1,
+    contents: '',
+    author: '',
+    intent: 'CircleArc',
+    cloudy: false,
+    da: '',
+    appData: '',
+    flags: 4,
+    vertices: [],
+    ink: [],
+    line: null,
+    link: null,
+  };
+  const { markups } = importAnnotations(0, [annotation], () => null, extras);
+  assert.equal(markups.length, 1);
+  return { bytes, markup: markups[0]! };
+}
+
+const annots = (d: PDFDocument) => d.getPage(0).node.Annots()!.asArray().map((r) => d.context.lookup(r, PDFDict));
+
+test('a turned Bluebeam arc saved unchanged is written back exactly as it was', async () => {
+  const { bytes, markup } = await revuTurnedArc();
+  assert.equal(markup.type, 'ellipticalArc');
+  assert.equal(markup.rotation, 30);
+  const same = await exportWithAnnotations(bytes.slice().buffer as ArrayBuffer, [markup], { imported: { 0: [0] } });
+  assertValidPdf(same, 'unchanged turned Bluebeam arc');
+  const before = await PDFDocument.load(bytes);
+  const after = await PDFDocument.load(same);
+  assert.deepEqual(annots(after).map((d) => d.toString()), annots(before).map((d) => d.toString()));
+});
+
+test('a turned Bluebeam arc moved keeps its turn, its angles and its name', async () => {
+  const { bytes, markup } = await revuTurnedArc();
+  const moved: Markup = { ...markup, points: markup.points.map(([x, y]) => [x + 10, y] as Point) };
+  const out = await exportWithAnnotations(bytes.slice().buffer as ArrayBuffer, [moved], { imported: { 0: [0] } });
+  assertValidPdf(out, 'moved turned Bluebeam arc');
+  const [arc] = annots(await PDFDocument.load(out));
+  const num = (k: string) => arc!.lookup(PDFName.of(k), PDFNumber).asNumber();
+  assert.equal(arc!.lookup(PDFName.of('NM'), PDFHexString).decodeText(), 'ARC');
+  assert.equal(num('Rotation'), 30);
+  assert.equal(round6(num('Angle1')), 0);
+  assert.equal(round6(num('Angle2')), 90);
+  // Rect less RD: the ellipse before the turn, 10 to the right.
+  const rect = arc!.lookup(PDFName.of('Rect'), PDFArray).asArray().map((n) => (n as PDFNumber).asNumber());
+  const rd = arc!.lookup(PDFName.of('RD'), PDFArray).asArray().map((n) => (n as PDFNumber).asNumber());
+  assert.deepEqual([rect[0]! + rd[0]!, rect[1]! + rd[3]!, rect[2]! - rd[2]!, rect[3]! - rd[1]!].map(round6), [110, 280, 150, 300]);
+});
