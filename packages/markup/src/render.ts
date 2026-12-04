@@ -330,6 +330,9 @@ export interface TextLine {
   runs?: LineRun[];
 }
 
+/** How far past a text box's inner width a line may run before it wraps, in font sizes (see `textBoxLines`). */
+const WRAP_SLACK = 0.01;
+
 /**
  * Where each line of a text box goes: `x` is the line's left edge, `y` its top, both in page
  * space, for the box's alignment. `measure` gives a string's width at the box's font size. Where
@@ -341,11 +344,15 @@ export function textBoxLines(m: Markup, measure: (s: string) => number, styled?:
   const pad = textPadding(m.style);
   const size = m.style.fontSize ?? 12;
   const inner = b.w - pad * 2;
+  // A line may run past the box by a hundredth of the font size before it wraps. A box sized to
+  // fit its text exactly (as Bluebeam sizes one to its words, from the font's own metrics) would
+  // otherwise wrap its last word wherever the installed font measures a hair wider.
+  const wrapAt = inner + size * WRAP_SLACK;
   const spans = styled ? spansOf(m) : [];
   const base = baseTextStyle(m);
-  const runLines = styled && spans.length ? layoutRuns(m.text ?? '', spans, base, inner, styled) : null;
+  const runLines = styled && spans.length ? layoutRuns(m.text ?? '', spans, base, wrapAt, styled) : null;
   const runs = runLines ? styleRuns(m.text ?? '', spans, base) : [];
-  const lines: { text: string; indent: number; last: boolean; start?: number; end?: number; width?: number }[] = runLines ?? layoutParagraphs(m.text ?? '', inner, measure);
+  const lines: { text: string; indent: number; last: boolean; start?: number; end?: number; width?: number }[] = runLines ?? layoutParagraphs(m.text ?? '', wrapAt, measure);
   const lineH = size * textLineHeight(m.style);
   // Glyphs sit at the top of their line; CSS (the editor, other tools' rich text) splits the extra leading above and below, so shift by half of it. Zero at the default.
   const lead = ((textLineHeight(m.style) - TEXT_LINE_HEIGHT) * size) / 2;
