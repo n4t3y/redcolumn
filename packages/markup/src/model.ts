@@ -712,6 +712,19 @@ export function markupBounds(m: Markup): Rect {
 /** Types that can be turned to any angle (Rotate): box-shaped markups. */
 export const ROTATABLE: ReadonlySet<MarkupType> = new Set<MarkupType>(['rect', 'ellipse', 'cloud', 'text', 'typewriter', 'image', 'signature', 'stamp', 'flagLabel', 'flowShape', 'callout', 'legend']);
 
+/**
+ * Types the rotate grip turns by moving their points (a three-point arc is its points, with no box to
+ * turn): `turnedPoints` gives them where the grip leaves them, unturned.
+ */
+export const TURNED_BY_POINTS: ReadonlySet<MarkupType> = new Set<MarkupType>(['arc']);
+
+/** A markup's points turned `degrees` clockwise about its middle, as the rotate grip leaves a `TURNED_BY_POINTS` type. */
+export function turnedPoints(m: Pick<Markup, 'type' | 'points'>, degrees: number): Pick<Markup, 'points' | 'rotation'> {
+  const c = rotationCentre(m);
+  const tidy = (v: number) => Math.round(v * 1e6) / 1e6 + 0;
+  return { points: m.points.map((p) => rotatePoint(p, c, degrees)).map(([x, y]) => [tidy(x), tidy(y)] as Point), rotation: undefined };
+}
+
 /** The point a markup turns about: the centre of its box. */
 export function rotationCentre(m: Pick<Markup, 'type' | 'points'>): Point {
   const b = contentBox(m);
