@@ -712,6 +712,12 @@ export function markupBounds(m: Markup): Rect {
 /** Types that can be turned to any angle (Rotate): box-shaped markups, and an elliptical arc (its ellipse's box). */
 export const ROTATABLE: ReadonlySet<MarkupType> = new Set<MarkupType>(['rect', 'ellipse', 'ellipticalArc', 'cloud', 'text', 'typewriter', 'image', 'signature', 'stamp', 'flagLabel', 'flowShape', 'callout', 'legend']);
 
+/** The point a markup turns about: the centre of its box. */
+export function rotationCentre(m: Pick<Markup, 'type' | 'points'>): Point {
+  const b = contentBox(m);
+  return [b.x + b.w / 2, b.y + b.h / 2];
+}
+
 /**
  * Types the rotate grip turns by moving their points (a three-point arc is its points, with no box to
  * turn): `turnedPoints` gives them where the grip leaves them, unturned.
@@ -723,12 +729,6 @@ export function turnedPoints(m: Pick<Markup, 'type' | 'points'>, degrees: number
   const c = rotationCentre(m);
   const tidy = (v: number) => Math.round(v * 1e6) / 1e6 + 0;
   return { points: m.points.map((p) => rotatePoint(p, c, degrees)).map(([x, y]) => [tidy(x), tidy(y)] as Point), rotation: undefined };
-}
-
-/** The point a markup turns about: the centre of its box. */
-export function rotationCentre(m: Pick<Markup, 'type' | 'points'>): Point {
-  const b = contentBox(m);
-  return [b.x + b.w / 2, b.y + b.h / 2];
 }
 
 /** `p` turned `degrees` clockwise (page space is y down) about `c`. */
