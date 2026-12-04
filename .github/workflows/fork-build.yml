@@ -41,7 +41,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: custom
-          # Full history: the release notes compare master with the previous release's commit.
+          # Full history: What's new lists the change branches' commits beyond master.
           fetch-depth: 0
           persist-credentials: false
 
@@ -89,10 +89,11 @@ jobs:
           echo "redcolumn custom $version"
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
-      # The main project's changes in this release: master's commits since the previous release's
-      # commit (custom only moves forward, so that commit holds the master it was built from). Shown
-      # in the start screen's What's new card (apps/web/src/help/customRelease.ts).
-      - name: List the main-project changes
+      # Every change this build makes to the main project, whatever earlier releases held: each
+      # change/<issue>-* branch that has commits of its own beyond master, all of them in this build,
+      # listed by its issue's title. Shown in the start screen's What's new card
+      # (apps/web/src/help/customRelease.ts).
+      - name: List the changes from the main project
         id: release
         if: steps.check.outputs.skip != 'true'
         env:
@@ -100,27 +101,24 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
         shell: bash
         run: |
-          git fetch --quiet origin master
-          prev=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .target_commitish 2>/dev/null || true)
-          if [ -n "$prev" ] && git cat-file -e "$prev^{commit}" 2>/dev/null; then
-            export RANGE="FETCH_HEAD ^$prev"
-          else
-            echo "No previous release found: listing master's latest changes."
-            export RANGE="-n 30 FETCH_HEAD"
-          fi
+          git fetch --quiet origin master '+refs/heads/change/*:refs/remotes/origin/change/*'
+          : > "$RUNNER_TEMP/changes.txt"
+          for ref in $(git for-each-ref --format='%(refname:strip=3)' 'refs/remotes/origin/change/'); do
+            # Nothing of its own beyond master (e.g. taken into the main project), or not in this build.
+            [ -n "$(git rev-list --no-merges "origin/master..origin/$ref")" ] || continue
+            [ -z "$(git rev-list --no-merges "HEAD..origin/$ref")" ] || { echo "$ref is not in this build"; continue; }
+            n=$(echo "$ref" | sed -E 's#^change/([0-9]+)-.*#\1#')
+            title=$(gh api "repos/$GITHUB_REPOSITORY/issues/$n" --jq .title 2>/dev/null || echo "${ref#change/}")
+            printf '%s\t%s (#%s)\n' "$n" "$title" "$n" >> "$RUNNER_TEMP/changes.txt"
+          done
           node -e '
-            const { execFileSync } = require("child_process");
-            const log = execFileSync("git", ["log", "--first-parent", "-n", "200", "--format=%s%x1f%b%x1e", ...process.env.RANGE.split(" ")], { encoding: "utf8" });
-            const main = log.split("\x1e").map((c) => c.trim()).filter(Boolean).map((c) => {
-              const [subject, body = ""] = c.split("\x1f");
-              const pr = /^Merge pull request #(\d+) /.exec(subject);
-              const title = pr && body.trim().split("\n")[0].trim();
-              return pr ? (title ? `${title} (#${pr[1]})` : `#${pr[1]}`) : subject.trim();
-            });
+            const fs = require("fs");
+            const changes = fs.readFileSync(process.env.RUNNER_TEMP + "/changes.txt", "utf8").split("\n").filter(Boolean)
+              .map((l) => l.split("\t")).sort((a, b) => Number(a[0]) - Number(b[0])).map((l) => l[1]);
             const date = new Date().toISOString().slice(0, 10);
-            const json = JSON.stringify({ version: process.env.VERSION, date, main });
+            const json = JSON.stringify({ version: process.env.VERSION, date, changes });
             console.log(json);
-            require("fs").appendFileSync(process.env.GITHUB_OUTPUT, `json=${json}\n`);
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, `json=${json}\n`);
           '
 
       # The steps of apps/desktop's `package` script, run one by one: pnpm runs a script through
@@ -131,7 +129,7 @@ jobs:
         env:
           # Shown centred at the top of the window (apps/web/src/components/EditionLabel.tsx).
           VITE_EDITION_LABEL: CUSTOM
-          # This release and the main-project changes in it, for What's new.
+          # This release and its changes from the main project, for What's new.
           VITE_EDITION_RELEASE: ${{ steps.release.outputs.json }}
 
       - name: Package installer
