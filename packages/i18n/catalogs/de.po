@@ -18405,12 +18405,12 @@ msgid "Blank, title block or template · Ctrl+N"
 msgstr "Leer, Schriftfeld oder Vorlage · Ctrl+N"
 
 #: apps/web/src/components/StartScreen.tsx
-msgid "Did you know?"
-msgstr "Schon gewusst?"
+msgid "Changed in this custom version, compared with the main project:"
+msgstr ""
 
 #: apps/web/src/components/StartScreen.tsx
-msgid "From the main project since the previous custom release:"
-msgstr ""
+msgid "Did you know?"
+msgstr "Schon gewusst?"
 
 #: apps/web/src/components/StartScreen.tsx
 msgid "From this computer · Ctrl+O"
@@ -18429,16 +18429,16 @@ msgid "Next tip"
 msgstr "Nächster Tipp"
 
 #: apps/web/src/components/StartScreen.tsx
-msgid "No changes from the main project since the previous custom release."
-msgstr ""
-
-#: apps/web/src/components/StartScreen.tsx
 msgid "Previous tip"
 msgstr "Vorheriger Tipp"
 
 #: apps/web/src/components/StartScreen.tsx
 msgid "Read the full guide →"
 msgstr "Vollständige Anleitung lesen →"
+
+#: apps/web/src/components/StartScreen.tsx
+msgid "This custom version is the same as the main project."
+msgstr ""
 
 #: apps/web/src/components/StartScreen.tsx
 msgid "Tip"
@@ -18454,10 +18454,6 @@ msgstr "oder legen Sie eine PDF irgendwo in diesem Fenster ab"
 
 #: apps/web/src/components/StartScreen.tsx
 msgid "v{version} · custom"
-msgstr ""
-
-#: apps/web/src/components/StartScreen.tsx
-msgid "{count, plural, one {# more change} other {# more changes}}"
 msgstr ""
 
 #: apps/web/src/components/StatusBar.tsx

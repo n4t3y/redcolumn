@@ -18405,12 +18405,12 @@ msgid "Blank, title block or template · Ctrl+N"
 msgstr "Vierge, cartouche ou modèle · Ctrl+N"
 
 #: apps/web/src/components/StartScreen.tsx
-msgid "Did you know?"
-msgstr "Le saviez-vous ?"
+msgid "Changed in this custom version, compared with the main project:"
+msgstr ""
 
 #: apps/web/src/components/StartScreen.tsx
-msgid "From the main project since the previous custom release:"
-msgstr ""
+msgid "Did you know?"
+msgstr "Le saviez-vous ?"
 
 #: apps/web/src/components/StartScreen.tsx
 msgid "From this computer · Ctrl+O"
@@ -18429,16 +18429,16 @@ msgid "Next tip"
 msgstr "Astuce suivante"
 
 #: apps/web/src/components/StartScreen.tsx
-msgid "No changes from the main project since the previous custom release."
-msgstr ""
-
-#: apps/web/src/components/StartScreen.tsx
 msgid "Previous tip"
 msgstr "Astuce précédente"
 
 #: apps/web/src/components/StartScreen.tsx
 msgid "Read the full guide →"
 msgstr "Lire le guide complet →"
+
+#: apps/web/src/components/StartScreen.tsx
+msgid "This custom version is the same as the main project."
+msgstr ""
 
 #: apps/web/src/components/StartScreen.tsx
 msgid "Tip"
@@ -18454,10 +18454,6 @@ msgstr "ou déposez un PDF n’importe où dans cette fenêtre"
 
 #: apps/web/src/components/StartScreen.tsx
 msgid "v{version} · custom"
-msgstr ""
-
-#: apps/web/src/components/StartScreen.tsx
-msgid "{count, plural, one {# more change} other {# more changes}}"
 msgstr ""
 
 #: apps/web/src/components/StatusBar.tsx

@@ -8,21 +8,21 @@ test('a build without VITE_EDITION_RELEASE has no custom release', () => {
   assert.equal(CUSTOM_RELEASE, null);
 });
 
-test('a custom release is read with its version, date and main-project changes', () => {
-  const raw = json({ version: '0.1.250020', date: '2026-12-03', main: ['Review desktop polish and fixes (#571)', '  Desktop 0.1.25 (#572) '] });
+test('a custom release is read with its version, date and changes from the main project', () => {
+  const raw = json({ version: '0.1.250022', date: '2026-12-04', changes: ['Preference to enlarge the page strip (#2)', '  Page layout icons are squashed (#4) '] });
   assert.deepEqual(parseCustomRelease(raw), {
-    version: '0.1.250020',
-    date: '2026-12-03',
-    main: ['Review desktop polish and fixes (#571)', 'Desktop 0.1.25 (#572)'],
+    version: '0.1.250022',
+    date: '2026-12-04',
+    changes: ['Preference to enlarge the page strip (#2)', 'Page layout icons are squashed (#4)'],
   });
 });
 
-test('a release with no main-project changes keeps an empty list', () => {
-  assert.deepEqual(parseCustomRelease(json({ version: '0.1.250021', date: '2026-12-04', main: [] }))?.main, []);
+test('a release that changes nothing keeps an empty list', () => {
+  assert.deepEqual(parseCustomRelease(json({ version: '0.1.250022', date: '2026-12-04', changes: [] }))?.changes, []);
 });
 
 test('changes that are not text, or are blank, are left out', () => {
-  assert.deepEqual(parseCustomRelease(json({ version: '0.1.250021', date: '2026-12-04', main: ['A (#1)', 7, null, ' ', 'B (#2)'] }))?.main, ['A (#1)', 'B (#2)']);
+  assert.deepEqual(parseCustomRelease(json({ version: '0.1.250022', date: '2026-12-04', changes: ['A (#1)', 7, null, ' ', 'B (#2)'] }))?.changes, ['A (#1)', 'B (#2)']);
 });
 
 test('a missing, malformed or wrongly shaped release is none', () => {
@@ -33,11 +33,13 @@ test('a missing, malformed or wrongly shaped release is none', () => {
     'not json',
     json(null),
     json([]),
-    json({ date: '2026-12-03', main: [] }),
-    json({ version: 'v0.1.2', date: '2026-12-03', main: [] }),
-    json({ version: '0.1.250020', date: '3 Dec 2026', main: [] }),
-    json({ version: '0.1.250020', date: '2026-12-03' }),
-    json({ version: '0.1.250020', date: '2026-12-03', main: 'one change' }),
+    json({ date: '2026-12-04', changes: [] }),
+    json({ version: 'v0.1.2', date: '2026-12-04', changes: [] }),
+    json({ version: '0.1.250022', date: '4 Dec 2026', changes: [] }),
+    json({ version: '0.1.250022', date: '2026-12-04' }),
+    json({ version: '0.1.250022', date: '2026-12-04', changes: 'one change' }),
+    // The earlier shape, which listed the main project's own changes since the previous release.
+    json({ version: '0.1.250021', date: '2026-12-03', main: ['A (#1)'] }),
   ]) {
     assert.equal(parseCustomRelease(raw), null, String(raw));
   }

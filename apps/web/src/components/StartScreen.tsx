@@ -1,7 +1,7 @@
 import { msg } from '@nb/i18n';
 import { useEffect, useState, type ReactNode } from 'react';
 import { CHANGELOG } from '../help/changelog';
-import { CUSTOM_RELEASE, MAX_MAIN_CHANGES } from '../help/customRelease';
+import { CUSTOM_RELEASE } from '../help/customRelease';
 import { TIP_PAGES, inlineParts, parseTip, type Tip } from '../help/startTips';
 
 interface Props {
@@ -220,26 +220,23 @@ export function StartScreen({ launchOpen, onOpen, onNew, showTip, onHideTip, onH
         <h2>{msg('What\'s new')}</h2>
         <div className="changelog-list">
           {CUSTOM_RELEASE && (
-            // The custom build's own release (a fork's build only): what it brought in from the main project.
+            // The custom build's own release (a fork's build only): what it changes from the main project.
             <section className="changelog-custom" data-testid="custom-release">
               <h3>
                 <span>{msg('v{version} · custom', { version: CUSTOM_RELEASE.version })}</span>
                 <time dateTime={CUSTOM_RELEASE.date}>{formatDay(CUSTOM_RELEASE.date)}</time>
               </h3>
-              {CUSTOM_RELEASE.main.length ? (
+              {CUSTOM_RELEASE.changes.length ? (
                 <>
-                  <p className="changelog-note">{msg('From the main project since the previous custom release:')}</p>
+                  <p className="changelog-note">{msg('Changed in this custom version, compared with the main project:')}</p>
                   <ul>
-                    {CUSTOM_RELEASE.main.slice(0, MAX_MAIN_CHANGES).map((x, i) => (
+                    {CUSTOM_RELEASE.changes.map((x, i) => (
                       <li key={i}>{x}</li>
                     ))}
-                    {CUSTOM_RELEASE.main.length > MAX_MAIN_CHANGES && (
-                      <li>{msg('{count, plural, one {# more change} other {# more changes}}', { count: CUSTOM_RELEASE.main.length - MAX_MAIN_CHANGES })}</li>
-                    )}
                   </ul>
                 </>
               ) : (
-                <p className="changelog-note">{msg('No changes from the main project since the previous custom release.')}</p>
+                <p className="changelog-note">{msg('This custom version is the same as the main project.')}</p>
               )}
             </section>
           )}
