@@ -99,6 +99,9 @@ export function importToolParts(parts: readonly ToolPart[], resources: ReadonlyM
     const raw = importValue(p.dict, ctx, null) as Record<string, PdfValue>;
     // Revu's arc tool is a Circle of its own class; in a PDF it carries /IT /CircleArc.
     if (/annotationarc$/i.test(p.revuType) && !raw.IT) raw.IT = new PdfName('CircleArc');
+    // A turned box's size before turning: in a PDF, its appearance's /BBox (read as /APBBox); a
+    // tool, which has no appearance, keeps it in /TempBBox.
+    if (!raw.APBBox && Array.isArray(raw.TempBBox)) raw.APBBox = raw.TempBBox;
     return raw as PdfDictValue;
   });
   const ocgNames = new Map([...ctx.layers].map(([name, ref]) => [ref, name]));
