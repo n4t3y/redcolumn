@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { deflateSync, inflateSync } from 'node:zlib';
 import { test } from 'node:test';
-import { parseBtx as parse, parsePdfObject } from './toolchest.ts';
+import { parseBtx as parse, parsePdfObject, turnedPath } from './toolchest.ts';
 import type { MarkupStyle, MarkupType } from './model.ts';
 import type { Dropped } from './diagnostics.ts';
 
@@ -303,4 +303,32 @@ ${item('Blank', 'Bluebeam.PDF.Annotations.AnnotationFreeText', '<</Subtype/FreeT
   assert.deepEqual(drive!.template?.map((m) => [m.text, m.points, m.rotation]), [['VSD', [[-12, 12], [18, 18]], 90]]);
   // With no words, the tool draws a new text box.
   assert.equal(blank!.template, undefined);
+});
+
+test('a turned polygon or polyline in a tool is drawn turned: its points turned about the middle of its /Rect', () => {
+  const d = (s: string) => parsePdfObject(s) as Parameters<typeof turnedPath>[0];
+  // A 10 x 2 bar about (6, 6), turned a quarter clockwise (y up): (x, y) goes to (6 + (y - 6), 6 - (x - 6)).
+  const bar = turnedPath(d('<</Subtype/Polygon/Rotation 90/Vertices[1 5 11 5 11 7 1 7]/Rect[0 0 12 12]>>'));
+  assert.deepEqual(bar.Vertices, [5, 11, 5, 1, 7, 1, 7, 11]);
+  assert.equal(bar.Rotation, undefined);
+  // A half turn sends (x, y) to (12 - x, 12 - y), curve handles too (each after its vertex's index).
+  const flex = turnedPath(d('<</Subtype/PolyLine/Rotation 180/Vertices[2 6 10 6]/Curves[0 3 8 5 8]/Rect[0 0 12 12]>>'));
+  assert.deepEqual(flex.Vertices, [10, 6, 2, 6]);
+  assert.deepEqual(flex.Curves, [0, 9, 4, 7, 4]);
+  // A whole turn, a line (whose /L Revu keeps turned) and a box are left as they are.
+  assert.deepEqual(turnedPath(d('<</Subtype/PolyLine/Rotation 360/Vertices[2 6 10 6]/Rect[0 0 12 12]>>')).Vertices, [2, 6, 10, 6]);
+  const line = d('<</Subtype/Line/Rotation 90/L[0 0 12 12]/Rect[0 0 12 12]>>');
+  assert.equal(turnedPath(line), line);
+});
+
+test('a group with a turned polygon places it turned, as Revu draws it', async () => {
+  const child = (dict: string) => `<Child><Type>Bluebeam.PDF.Annotations.AnnotationLine</Type><Raw>${hexZ(dict)}</Raw><X>0</X><Y>0</Y><Index>1</Index></Child>`;
+  // A 10 x 2 bar turned upright in a 12 x 12 /Rect, and a line from corner to corner of that /Rect.
+  const xml = `<BluebeamRevuToolSet><Title>T</Title><ToolChestItem><Name>Grille</Name><Type>Bluebeam.PDF.Annotations.AnnotationPolygon</Type><Raw>${hexZ('<</Subtype/Polygon/Rotation 90/Vertices[1 5 11 5 11 7 1 7]/Rect[0 0 12 12]/C[1 0 0]/BS<</W 1>>>>')}</Raw>${child('<</Subtype/Line/L[0 0 12 12]/Rect[0 0 12 12]/C[1 0 0]/BS<</W 1>>>>')}<X>0</X><Y>0</Y><Mode>drawing</Mode></ToolChestItem></BluebeamRevuToolSet>`;
+  const [grille] = (await parseBtx(xml)).items;
+  const bar = grille!.template!.find((m) => m.type === 'polygon')!;
+  // Upright: 2 wide and 10 high on the page (y down: user y 11 is page y 1).
+  const xs = bar.points.map((p) => p[0]);
+  const ys = bar.points.map((p) => p[1]);
+  assert.deepEqual([Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)], [5, 7, 1, 11]);
 });

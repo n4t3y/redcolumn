@@ -282,12 +282,12 @@ export async function parseBtx(xml: string, defaults: Defaults, fallbackTitle = 
     const body = m[1]!.replace(/<Child\b[^>]*>[\s\S]*?<\/Child>/gi, '');
     const revuType = tag(body, 'Type') ?? '';
     const raw = tag(body, 'Raw');
-    const dict = await rawDict(raw);
+    const dict = turnedPath(await rawDict(raw));
     const unread = !!raw && !Object.keys(dict).length;
     const type = toolType(revuType, dict);
     const parts: Part[] = [];
     for (const c of children) {
-      const childDict = await rawDict(tag(c, 'Raw'));
+      const childDict = turnedPath(await rawDict(tag(c, 'Raw')));
       const childType = tag(c, 'Type') ?? '';
       parts.push({ type: toolType(childType, childDict), revuType: childType, dict: childDict, x: Number(tag(c, 'X')) || 0, y: Number(tag(c, 'Y')) || 0 });
     }
@@ -412,6 +412,36 @@ interface Part {
    */
   x: number;
   y: number;
+}
+
+/**
+ * A turned polygon or polyline as drawn. Revu keeps one's /Vertices (and /Curves handles) as they
+ * were before its /Rotation (clockwise degrees) and turns them about the middle of its /Rect; a
+ * line's /L is kept turned already. Other parts, and unturned ones, come back as they are.
+ */
+export function turnedPath(d: PdfDict): PdfDict {
+  if (!/^(Polygon|PolyLine)$/.test(nm(d.Subtype) ?? '')) return d;
+  const deg = (((num(d.Rotation) ?? 0) % 360) + 360) % 360;
+  const r = rectOf(d);
+  if (!deg || !r) return d;
+  const [cx, cy] = [(r[0] + r[2]) / 2, (r[1] + r[3]) / 2];
+  const a = (deg * Math.PI) / 180;
+  const [cos, sin] = [Math.cos(a), Math.sin(a)];
+  const tidy = (v: number) => Math.round(v * 1e6) / 1e6 + 0;
+  // Clockwise in user space (y up).
+  const turn = (x: number, y: number): [number, number] => [tidy(cx + (x - cx) * cos + (y - cy) * sin), tidy(cy - (x - cx) * sin + (y - cy) * cos)];
+  const numbers = (v: PdfValue | undefined): number[] | null => {
+    const n = Array.isArray(v) ? v.map(num) : null;
+    return n && n.every((x) => x !== null) ? (n as number[]) : null;
+  };
+  const vertices = numbers(d.Vertices);
+  if (!vertices) return d;
+  for (let j = 0; j + 1 < vertices.length; j += 2) [vertices[j], vertices[j + 1]] = turn(vertices[j]!, vertices[j + 1]!);
+  // /Curves: per curved vertex, its index and two handles (x, y, x, y).
+  const curves = numbers(d.Curves);
+  if (curves) for (let i = 0; i + 4 < curves.length; i += 5) for (const j of [i + 1, i + 3]) [curves[j], curves[j + 1]] = turn(curves[j]!, curves[j + 1]!);
+  const { Rotation: _turn, ...rest } = d;
+  return { ...rest, Vertices: vertices, ...(curves ? { Curves: curves } : {}) };
 }
 
 /** Types placed from a box: their two points are its corners. */
