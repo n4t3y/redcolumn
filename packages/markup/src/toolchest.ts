@@ -302,7 +302,11 @@ export async function parseBtx(xml: string, defaults: Defaults, fallbackTitle = 
     // A cloud with a callout child is Revu's Cloud+ (ours draws the callout itself).
     const cloudPlus = type === 'cloud' && (nm(dict.ITEx) === 'PolyText' || parts.some((c) => c.type === 'callout'));
     const self: Part = { type, revuType, dict, x: Number(tag(body, 'X')) || 0, y: Number(tag(body, 'Y')) || 0 };
-    const style = type ? toolStyle(type, dict, defaults) : { ...defaults.rect };
+    // A text box, callout or typewriter tool with words in it places them, in its own box and look
+    // (Revu's Drawing mode places a copy): read as the same annotation from a PDF.
+    const words = !parts.length && (type === 'text' || type === 'typewriter' || type === 'callout') && !!str(dict.Contents).trim();
+    const filled = words ? await readParts([self], resources, defaults) : null;
+    const style = filled?.[0]?.type === type ? filled[0].style : type ? toolStyle(type, dict, defaults) : { ...defaults.rect };
     // A group's parts as the same annotations read from a PDF (each with its own layer, subject,
     // blend, curves, line style, measurement, ...); our own placement for what that reader cannot.
     const read = type && !cloudPlus && parts.length ? await readParts([self, ...parts], resources, defaults, sequence?.start) : null;
@@ -319,7 +323,7 @@ export async function parseBtx(xml: string, defaults: Defaults, fallbackTitle = 
       type && !grouped && (type === 'stamp' || type === 'image' || type === 'attachment')
         ? await contentTemplate(type, dict, style, resources, subject || named)
         : undefined;
-    const template = grouped ?? content;
+    const template = grouped ?? content ?? (filled?.length === 1 && filled[0]!.type === type ? filled : undefined);
     const modeTag = tag(body, 'Mode')?.trim().toLowerCase();
     const revuMode = modeTag === 'drawing' ? ('copy' as const) : modeTag === 'properties' ? ('style' as const) : undefined;
     const elements = (re: RegExp) => [...m[1]!.matchAll(re)].map((e) => `    ${e[0]}`).join('\r\n');

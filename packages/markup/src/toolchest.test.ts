@@ -288,3 +288,19 @@ test("a group's arcs, measurements and pictures are kept, each part with its own
   assert.ok(parts[3]!.image?.startsWith('data:image/png'));
   assert.equal(new Set(parts.map((m) => m.groupId)).size, 1);
 });
+
+test('a text box or callout tool with words places them, in its own box, colours and turn', async () => {
+  const xml = `<BluebeamRevuToolSet><Title>T</Title>
+${item('Damper', 'Bluebeam.PDF.Annotations.AnnotationFreeText', '<</Subtype/FreeText/Rect[0 0 30 6]/Contents(MAD)/C[1 1 0]/BS<</W 0/S/S>>/DS(font: Helvetica 3pt; color:#000000)>>')}
+${item('Drive', 'Bluebeam.PDF.Annotations.AnnotationFreeText', '<</Subtype/FreeText/Rect[0 0 6 30]/TempBBox[0 0 30 6]/Rotation 90/Contents(VSD)/BS<</W 0/S/S>>/DS(font: Helvetica 3pt)>>')}
+${item('Blank', 'Bluebeam.PDF.Annotations.AnnotationFreeText', '<</Subtype/FreeText/Rect[0 0 30 6]/C[1 1 0]/BS<</W 0/S/S>>>>')}
+</BluebeamRevuToolSet>`;
+  const [damper, drive, blank] = (await parseBtx(xml)).items;
+  // A text box's /C is its background, as in a PDF.
+  assert.equal(damper!.style.fill, '#ffff00');
+  assert.deepEqual(damper!.template?.map((m) => [m.type, m.text, m.points, m.style.fontSize]), [['text', 'MAD', [[0, 0], [30, 6]], 3]]);
+  // Turned 90° clockwise: its 30 x 6 box (/TempBBox) about the middle of its 6 x 30 /Rect, (3, 15).
+  assert.deepEqual(drive!.template?.map((m) => [m.text, m.points, m.rotation]), [['VSD', [[-12, 12], [18, 18]], 90]]);
+  // With no words, the tool draws a new text box.
+  assert.equal(blank!.template, undefined);
+});
