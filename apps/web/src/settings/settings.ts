@@ -401,6 +401,11 @@ export interface Settings {
   popupOpacity: number;
   /** Highlight, underline and strikeout markups get the text they mark as their comment. */
   copyHighlightedText: boolean;
+  /**
+   * A measurement being clicked out shows its labels (its total and each segment's length) as it goes.
+   * Off, they appear only once it is finished, so they do not cover the next point to click.
+   */
+  measureLabelsWhileDrawing: boolean;
   /** How placed pictures are stored: Auto (photos JPEG, others lossless), JPEG, or Flate (lossless PNG). */
   imageEncoding: 'auto' | 'jpeg' | 'flate';
   // Tools › Sketch
@@ -632,6 +637,7 @@ export const DEFAULT_SETTINGS: Settings = {
   popupAuthorDate: false,
   popupOpacity: 70,
   copyHighlightedText: true,
+  measureLabelsWhileDrawing: true,
   imageEncoding: 'auto',
   rotationInput: 'absolute',
   formHighlightColour: '#c0c0ff',
