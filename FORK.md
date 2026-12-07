@@ -4,8 +4,11 @@ This is a personal fork of [ColbyGallagher/redcolumn](https://github.com/ColbyGa
 (the *main project*). It keeps my own changes on top of the main project, takes in the main project's
 updates automatically, and keeps each change ready to send back as its own pull request.
 
-This file and the `fork-*` workflows exist only on the `custom` branch. They are never part of a
-change sent upstream.
+This file, [FORK-AGENTS.md](FORK-AGENTS.md) and the `fork-*` workflows exist only on the `custom`
+branch. They are never part of a change sent upstream.
+
+**Agents:** follow [FORK-AGENTS.md](FORK-AGENTS.md), the step-by-step process for a change here, from
+the fork issue to a tested release and a pull request to the main project.
 
 ## Branches
 
