@@ -4,7 +4,7 @@
 // so page points and screen pixels are the same.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { METERS_PER_UNIT, measureValue, pathLengthArcs, polygonAreaArcs } from '@nb/measure';
+import { METERS_PER_UNIT, SnapIndex, measureValue, pathLengthArcs, polygonAreaArcs } from '@nb/measure';
 import { DEFAULT_STAMPS, DEFAULT_STYLES, MARKUP_TYPES, MarkupStore, TYPE_INFO, threadReplies, boundsOf, rotatePoint, rotationCentre, type Markup, type MarkupType, type Point, type WordBox } from '@nb/markup';
 import type { TileViewer } from '../viewer/TileViewer';
 import { gridSpacingPoints, settings } from '../settings/settings';
@@ -2526,4 +2526,78 @@ test('active layer is adopted by newly created markups across tool switches unti
   } finally {
     await h.store.destroy();
   }
+});
+
+/** A drawing whose line work is a 100 by 80 box with its top-left corner at (300, 300), loaded for snapping. */
+async function boxDrawing(h: Harness) {
+  const box = [300, 300, 400, 300, 400, 300, 400, 380, 400, 380, 300, 380, 300, 380, 300, 300];
+  h.tools.setSnapSource(async () => new SnapIndex(new Float32Array(box)));
+  h.tools.setSnap(true);
+  (h.tools as unknown as { snapIndexFor(page: number): unknown }).snapIndexFor(0);
+  await settle();
+}
+
+test('a moved markup snaps the point it was grabbed by onto the drawing, for any kind of markup', async () => {
+  const h = await setup();
+  await boxDrawing(h);
+  const area = put(h, 'area', [[100, 100], [200, 100], [200, 180], [100, 180]]);
+  const line = put(h, 'line', [[100, 500], [180, 500]]);
+  h.tools.setTool('select');
+  // Pressed (not yet selected) on the top edge beside its top-left corner, dropped 3 right and 3 up of the drawing's box corner.
+  h.tools.select([]);
+  drag(h.tools, [101, 100], [304, 297]);
+  assert.deepEqual(h.store.get(area.id)!.points, [[300, 300], [400, 300], [400, 380], [300, 380]]);
+  // The line's right end, grabbed close by, lands on the box's bottom-right corner.
+  h.tools.select([]);
+  drag(h.tools, [178, 500], [396, 383]);
+  assert.deepEqual(h.store.get(line.id)!.points, [[320, 380], [400, 380]]);
+  await h.store.destroy();
+});
+
+test('a Ctrl-dragged copy snaps onto the drawing and onto the markup it was copied from', async () => {
+  const h = await setup();
+  await boxDrawing(h);
+  const rect = put(h, 'rect', [[100, 100], [160, 140]]);
+  h.tools.setTool('select');
+  h.tools.select([]);
+  // Top-left corner to 2 off the drawing's corner (300, 300).
+  drag(h.tools, [101, 100], [303, 302], { ctrlKey: true });
+  // Then the original's top-left corner to 2 off its own top-right corner (160, 100).
+  h.tools.select([]);
+  drag(h.tools, [101, 100], [163, 98], { ctrlKey: true });
+  const copies = h.store.all().filter((m) => m.id !== rect.id);
+  assert.deepEqual(copies.map((m) => m.points), [[[300, 300], [360, 340]], [[160, 100], [220, 140]]]);
+  assert.deepEqual(h.store.get(rect.id)!.points, [[100, 100], [160, 140]], 'the original stays');
+  await h.store.destroy();
+});
+
+test('a markup moved away can be snapped back onto the drawing where it was', async () => {
+  const h = await setup();
+  await boxDrawing(h);
+  const area = put(h, 'area', [[300, 300], [400, 300], [400, 380], [300, 380]]);
+  h.tools.setTool('select');
+  h.tools.select([]);
+  // Moved by accident, well clear of the drawing; a move does not snap to the markup's own old place.
+  drag(h.tools, [350, 300], [380, 330]);
+  assert.deepEqual(h.store.get(area.id)!.points, [[330, 330], [430, 330], [430, 410], [330, 410]]);
+  h.tools.select([]);
+  // Dragged back by its top edge's middle to 2 off where it was, it lands on the drawing's again.
+  drag(h.tools, [380, 330], [352, 302]);
+  assert.deepEqual(h.store.get(area.id)!.points, [[300, 300], [400, 300], [400, 380], [300, 380]]);
+  await h.store.destroy();
+});
+
+test('moving with Alt or Shift held does not snap', async () => {
+  const h = await setup();
+  await boxDrawing(h);
+  const rect = put(h, 'rect', [[100, 100], [160, 140]]);
+  h.tools.setTool('select');
+  h.tools.select([]);
+  drag(h.tools, [101, 100], [304, 297], { altKey: true });
+  assert.deepEqual(h.store.get(rect.id)!.points, [[303, 297], [363, 337]]);
+  h.tools.select([]);
+  // Shift keeps to the axis travelled further: 0 across, straight down 4 (not onto the corner 3 down).
+  drag(h.tools, [304, 297], [305, 301], { shiftKey: true });
+  assert.deepEqual(h.store.get(rect.id)!.points, [[303, 301], [363, 341]]);
+  await h.store.destroy();
 });
