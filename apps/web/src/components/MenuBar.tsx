@@ -378,6 +378,7 @@ export function MenuBar({ commands, author, onAuthorChange, recents, profiles, a
               <Cmd id="file.fromCamera" />
             </Submenu>
             <Cmd id="file.combine" />
+            <Cmd id="file.stapler" />
             <Sep />
             <Cmd id="file.close" />
             <Cmd id="file.closeAll" />
@@ -643,6 +644,7 @@ export function MenuBar({ commands, author, onAuthorChange, recents, profiles, a
               ))}
               <Sep />
               <Cmd id="tools.stamps" />
+              <Cmd id="tools.exportStamps" />
             </Submenu>
             <Submenu label={msg('Measure')}>
               {MEASURE_TOOLS.map(({ tool }) => (
