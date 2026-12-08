@@ -42,7 +42,7 @@ import { DEFAULT_SCALE, formatArea, formatLength, formatMeasure, formatVolume, i
 import { defaultManualUnit, makeManual, manualEditValue, MANUAL_KIND_LABELS, MANUAL_UNITS } from '../measure/manualQuantity';
 import { gradeReadout, parseRotationInput } from '../markup/rotationInput';
 import { canLinkColumn, linkState, linkValueLabel } from '../columns/fieldLinks';
-import { LinkFieldDialog } from './LinkFieldDialog';
+import { startLinkPicking } from '../columns/linkPicking';
 import { isMarkupTool, type MarkupTools, type ToolsState } from '../markup/MarkupTools';
 import { cellsFor, customKey, type CellContext } from '../columns/listColumns';
 import { useWorkspace } from '../workspace/profiles';
@@ -474,9 +474,12 @@ function ArrangeSection({ chosen, tools }: { chosen: Markup[]; tools: MarkupTool
 /** The document's custom column values for the selected markups (edits apply to all of them). */
 function CustomFields({ markup: m, ids, store, readOnly, cellContext }: { markup: Markup; ids: string[]; store: MarkupDocument | null; readOnly: boolean; cellContext: CellContext }) {
   const cells = cellsFor(m, cellContext);
-  // Linking to markup values: one markup at a time, in a document that keeps linked values up to date.
-  const [linking, setLinking] = useState<CustomColumn | null>(null);
+  // Linking to markup values: one markup at a time, in a document that keeps linked values up to
+  // date. The markups are picked on the drawing (LinkPickBar).
   const mayLink = !readOnly && ids.length === 1 && store instanceof MarkupStore;
+  const pick = (c: CustomColumn) => {
+    if (store instanceof MarkupStore) startLinkPicking(store, m.id, c);
+  };
   const setLinks = (columnId: string, link: FieldLink | undefined) => {
     const next = { ...m.fieldLinks };
     if (link) next[columnId] = link;
@@ -485,19 +488,6 @@ function CustomFields({ markup: m, ids, store, readOnly, cellContext }: { markup
   };
   return (
     <Section title={msg('Custom Columns')}>
-      {linking && store && (
-        <LinkFieldDialog
-          markup={m}
-          column={linking}
-          markups={store.all()}
-          cellContext={cellContext}
-          onCancel={() => setLinking(null)}
-          onApply={(sources) => {
-            setLinks(linking.id, { sources, value: m.fieldLinks?.[linking.id]?.value ?? '' });
-            setLinking(null);
-          }}
-        />
-      )}
       {cellContext.columns.map((c) => {
         const raw = m.fields?.[c.id] ?? '';
         const commit = (v: string) => {
@@ -545,7 +535,7 @@ function CustomFields({ markup: m, ids, store, readOnly, cellContext }: { markup
                 </button>
               )}
               {mayLink && !state.broken && (
-                <button type="button" className="btn" title={msg('Choose the linked markups')} onClick={() => setLinking(c)}>
+                <button type="button" className="btn" title={msg('Add or remove linked markups by clicking them on the drawing')} onClick={() => pick(c)}>
                   {msg('Edit Link…')}
                 </button>
               )}
@@ -589,7 +579,7 @@ function CustomFields({ markup: m, ids, store, readOnly, cellContext }: { markup
           <Row key={c.id} label={label}>
             {control}
             {mayLink && !state && canLinkColumn(c) && (
-              <button type="button" className="btn link-field" title={msg('Link this field to other markups’ values')} aria-label={msg('Link {column} to markups', { column: c.name })} onClick={() => setLinking(c)}>
+              <button type="button" className="btn link-field" title={msg('Link this field to other markups’ values: click them on the drawing')} aria-label={msg('Link {column} to markups', { column: c.name })} onClick={() => pick(c)}>
                 🔗
               </button>
             )}

@@ -10,6 +10,8 @@ interface Props {
   column: CustomColumn;
   markups: readonly Markup[];
   cellContext: CellContext;
+  /** The markups ticked to start with (those picked on the drawing); the field's link when unset. */
+  initial?: readonly FieldLinkSource[];
   onApply: (sources: FieldLinkSource[]) => void;
   onCancel: () => void;
 }
@@ -21,7 +23,7 @@ const MAX_ROWS = 300;
  * Link a custom column field to markups: tick the markups whose values it adds up, and choose
  * for each one which value (its measurement, length, area, or one of its columns).
  */
-export function LinkFieldDialog({ markup, column, markups, cellContext, onApply, onCancel }: Props) {
+export function LinkFieldDialog({ markup, column, markups, cellContext, initial, onApply, onCancel }: Props) {
   const choices = linkValueChoices(cellContext.columns);
   const rows = useMemo(
     () =>
@@ -36,13 +38,19 @@ export function LinkFieldDialog({ markup, column, markups, cellContext, onApply,
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [markups, markup.id, cellContext],
   );
-  const [picked, setPicked] = useState<Map<string, string>>(() => new Map((markup.fieldLinks?.[column.id]?.sources ?? []).map((s) => [s.id, s.key])));
+  const [picked, setPicked] = useState<Map<string, string>>(() => new Map((initial ?? markup.fieldLinks?.[column.id]?.sources ?? []).map((s) => [s.id, s.key])));
+  // Ticked when the list opened: they stay at the top while ticks change, so rows do not jump.
+  const [first] = useState(() => new Set(picked.keys()));
   const [search, setSearch] = useState('');
   const [error, setError] = useState<string | null>(null);
 
   const q = search.trim().toLowerCase();
   const label = (r: (typeof rows)[number]) => `${r.cells.seq?.text ?? ''} ${r.m.subject || MARKUP_LABELS[r.m.type] || ''} ${r.cells.label?.text ?? ''} ${r.cells.measurement?.text ?? ''}`;
-  const shown = rows.filter((r) => picked.has(r.m.id) || !q || label(r).toLowerCase().includes(q)).slice(0, MAX_ROWS);
+  // The markups already picked come first, so a list opened from the drawing shows them together.
+  const shown = rows
+    .filter((r) => picked.has(r.m.id) || !q || label(r).toLowerCase().includes(q))
+    .sort((a, b) => Number(first.has(b.m.id)) - Number(first.has(a.m.id)))
+    .slice(0, MAX_ROWS);
   const sources: FieldLinkSource[] = [...picked].map(([id, key]) => ({ id, key }));
   const valueOf = (cell: Cell | undefined) => cell?.num ?? 0;
   const total = rows.reduce((sum, r) => (picked.has(r.m.id) ? sum + shownValue(r.m, picked.get(r.m.id)!, valueOf(r.cells[picked.get(r.m.id)!]), cellContext) : sum), 0);

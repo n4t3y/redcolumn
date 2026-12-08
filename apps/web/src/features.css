@@ -1759,6 +1759,42 @@
   font-size: 0.9em;
 }
 
+/* The bar shown while markups are picked on the drawing for a field's link. */
+.link-pick-bar {
+  position: fixed;
+  inset-block-start: 56px;
+  inset-inline-start: 50%;
+  transform: translateX(-50%);
+  z-index: 50;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  max-width: min(760px, 92vw);
+  padding: 8px 12px;
+  border: 1px solid var(--accent, var(--border));
+  border-radius: 6px;
+  background: var(--panel, var(--bg));
+  color: var(--text);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.2);
+}
+
+.link-pick-total {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.link-pick-problem {
+  flex-basis: 100%;
+  color: var(--danger-text);
+}
+
+.link-pick-actions {
+  display: flex;
+  gap: 6px;
+  margin-inline-start: auto;
+}
+
 .link-field-dialog {
   min-width: min(560px, 90vw);
 }

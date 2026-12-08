@@ -13,9 +13,15 @@ const room: Pt[] = [
   [r.x, r.y],
 ];
 
-type Raw = { id: string; type: string; points: Pt[]; fields?: Record<string, string>; fieldLinks?: Record<string, { sources: { id: string; key: string }[]; value: string }> };
+type Raw = { id: string; type: string; pageIndex: number; points: Pt[]; fields?: Record<string, string>; fieldLinks?: Record<string, { sources: { id: string; key: string }[]; value: string }> };
 const raw = async (app: App) => (await app.raw()) as unknown as Raw[];
 const roomOf = async (app: App) => (await raw(app)).find((m) => m.type === 'area')!;
+const goTo = (app: App, page: number) => app.page.evaluate((i) => window.__nb.viewer.goToPage(i), page - 1);
+/** One click on the current page, at a page point. */
+const click = async (app: App, p: Pt) => {
+  const c = await app.at(p);
+  await app.page.mouse.click(c.x, c.y);
+};
 
 async function addWallLengthColumn(app: App) {
   await app.page.evaluate(() => {
@@ -31,32 +37,43 @@ test.describe('linking to markup values', () => {
     await addWallLengthColumn(app);
     await app.tool('area');
     await app.clicks(room);
-    // Two walls at the plan's 100 pt = 10 ft: 200 pt is 20 ft, 100 pt is 10 ft.
+    // Two walls at the plan's 100 pt = 10 ft: 200 pt (20 ft) on page 1, and 100 pt (10 ft) on page 2.
     await app.tool('length');
     await app.clicks([[300, 450], [500, 450]], 'enter');
+    await goTo(app, 2);
     await app.tool('length');
     await app.clicks([[300, 500], [400, 500]], 'enter');
+    await goTo(app, 1);
     const walls = (await raw(app)).filter((m) => m.type === 'length');
     expect(walls).toHaveLength(2);
-    // Clicked points land a hair off whole page points: tell the walls apart by their run.
-    const run = (m: Raw) => Math.abs(m.points[1]![0] - m.points[0]![0]);
-    const [long, short] = run(walls[0]!) > run(walls[1]!) ? [walls[0]!, walls[1]!] : [walls[1]!, walls[0]!];
+    const [long, short] = walls[0]!.pageIndex === 0 ? [walls[0]!, walls[1]!] : [walls[1]!, walls[0]!];
 
-    // Select the room and link its Wall Length to both walls.
+    // Select the room, and pick its Wall Length's walls on the drawing.
     await app.page.evaluate((id) => window.__nb.tools.select([id]), (await roomOf(app)).id);
     await app.page.getByRole('button', { name: 'Properties', exact: true }).click();
     const props = app.page.locator('.props-panel');
     await props.getByRole('button', { name: 'Link Wall Length to markups' }).click();
-    const dialog = app.page.getByRole('form', { name: 'Link to Markups' });
-    const boxes = dialog.getByRole('checkbox');
-    await expect(boxes).toHaveCount(2);
-    await boxes.nth(0).check();
-    await boxes.nth(1).check();
+    const bar = app.page.getByRole('region', { name: 'Linking to markups' });
+    await expect(bar.getByRole('status')).toHaveText('No markups picked');
+    await click(app, [400, 450]);
+    await expect(bar.getByRole('status')).toHaveText('1 markup, total 20');
+    // The other wall is on page 2.
+    await goTo(app, 2);
+    await click(app, [350, 500]);
+    await expect(bar.getByRole('status')).toHaveText('2 markups, total 30');
+    // A second click takes a markup out again, and a third puts it back.
+    await click(app, [350, 500]);
+    await expect(bar.getByRole('status')).toHaveText('1 markup, total 20');
+    await click(app, [350, 500]);
+    await expect(bar.getByRole('status')).toHaveText('2 markups, total 30');
+    // Clicking picks; it does not select.
+    expect([...(await app.toolState()).selected]).toEqual([(await roomOf(app)).id]);
+    await bar.getByRole('button', { name: 'Done' }).click();
+    await expect(bar).toBeHidden();
+    await goTo(app, 1);
     // 20 ft + 10 ft.
-    await expect(dialog.getByText('Total: 30')).toBeVisible();
-    await dialog.getByRole('button', { name: 'Link' }).click();
     await expect.poll(async () => (await roomOf(app)).fields?.wl).toBe('30');
-    expect((await roomOf(app)).fieldLinks?.wl?.sources.map((s) => [s.id, s.key]).sort()).toEqual([[long.id, 'measurement'], [short.id, 'measurement']].sort());
+    expect((await roomOf(app)).fieldLinks?.wl?.sources.map((s) => [s.id, s.key])).toEqual([[long.id, 'measurement'], [short.id, 'measurement']]);
     // Linked, the field cannot be typed into: it shows the value with its link.
     await expect(props.getByText('🔗 30')).toBeVisible();
 
@@ -97,6 +114,8 @@ test.describe('linking to markup values', () => {
     await app.page.evaluate((id) => window.__nb.tools.select([id]), a!.id);
     await app.page.getByRole('button', { name: 'Properties', exact: true }).click();
     await app.page.locator('.props-panel').getByRole('button', { name: 'Link Wall Length to markups' }).click();
+    // The list of markups, to choose a value other than the measurement.
+    await app.page.getByRole('region', { name: 'Linking to markups' }).getByRole('button', { name: 'Choose Values…' }).click();
     const dialog = app.page.getByRole('form', { name: 'Link to Markups' });
     const row = dialog.getByRole('listitem');
     await expect(row).toHaveCount(1);
@@ -105,5 +124,42 @@ test.describe('linking to markup values', () => {
     await dialog.getByRole('button', { name: 'Link' }).click();
     await expect(dialog.getByRole('alert')).toHaveText('This link would make the field depend on itself.');
     expect((await raw(app)).find((m) => m.id === a!.id)!.fieldLinks).toBeUndefined();
+  });
+
+  test('Esc leaves the link as it was, and Edit Link starts from its markups', async ({ app }) => {
+    await app.open('plan.pdf');
+    await app.calibrate();
+    await addWallLengthColumn(app);
+    await app.tool('area');
+    await app.clicks(room);
+    await app.tool('length');
+    await app.clicks([[300, 450], [500, 450]], 'enter');
+    await app.tool('length');
+    await app.clicks([[300, 500], [400, 500]], 'enter');
+    const roomId = (await roomOf(app)).id;
+    await app.page.evaluate((id) => window.__nb.tools.select([id]), roomId);
+    await app.page.getByRole('button', { name: 'Properties', exact: true }).click();
+    const props = app.page.locator('.props-panel');
+    const bar = app.page.getByRole('region', { name: 'Linking to markups' });
+
+    // Linked to the 20 ft wall.
+    await props.getByRole('button', { name: 'Link Wall Length to markups' }).click();
+    await click(app, [400, 450]);
+    await app.page.keyboard.press('Enter');
+    await expect(bar).toBeHidden();
+    await expect.poll(async () => (await roomOf(app)).fields?.wl).toBe('20');
+
+    // Edit Link starts from that wall; adding the 10 ft wall and pressing Esc changes nothing.
+    await props.getByRole('button', { name: 'Edit Link…' }).click();
+    await expect(bar.getByRole('status')).toHaveText('1 markup, total 20');
+    await click(app, [350, 500]);
+    await expect(bar.getByRole('status')).toHaveText('2 markups, total 30');
+    await app.page.keyboard.press('Escape');
+    await expect(bar).toBeHidden();
+    expect((await roomOf(app)).fieldLinks?.wl?.sources).toHaveLength(1);
+    expect((await roomOf(app)).fields?.wl).toBe('20');
+    // Picking ran in the Select tool, and the room stayed selected throughout.
+    expect((await app.toolState()).tool).toBe('select');
+    expect([...(await app.toolState()).selected]).toEqual([roomId]);
   });
 });
