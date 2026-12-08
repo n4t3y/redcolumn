@@ -66,6 +66,26 @@ test('undoing the removal brings the markup and its links back', async () => {
   assert.deepEqual(store.get('room')!.fieldLinks?.wl?.sources.map((s) => s.id), ['w1', 'w2']);
 });
 
+test('a field following a deletion joins its undo step, so Undo restores the field too', async () => {
+  const store = await MarkupStore.open('links-follow', { persist: false });
+  const room = roomWith({ sources: [{ id: 'w1', key: 'measurement' }, { id: 'w2', key: 'measurement' }], value: '7.5' });
+  store.batch(() => [room, wall('w1', 10), wall('w2', 20)].forEach((m) => store.add(m)));
+  store.checkpoint();
+  store.remove(['w1']);
+  store.checkpoint();
+  // What the app does next: the field becomes w2's value alone (4.5).
+  store.followLatest(() => store.update('room', { fields: { wl: '4.5' }, fieldLinks: { wl: { sources: [{ id: 'w2', key: 'measurement' }], value: '4.5' } } }));
+  assert.equal(store.get('room')!.fields?.wl, '4.5');
+  store.undo();
+  assert.ok(store.get('w1'));
+  assert.equal(store.get('room')!.fields?.wl, '7.5');
+  assert.deepEqual(store.get('room')!.fieldLinks?.wl?.sources.map((s) => s.id), ['w1', 'w2']);
+  // After an undo a following write is not an undo step: Redo still has the deletion.
+  store.followLatest(() => store.update('room', { label: 'checked' }));
+  store.redo();
+  assert.equal(store.get('w1'), undefined);
+});
+
 // ---- Saved in a PDF and read back --------------------------------------------------------------
 
 const COLUMNS: CustomColumn[] = [
