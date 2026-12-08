@@ -38,6 +38,21 @@ Fill in the new column by clicking its cells in the list, or in the [Properties 
 
 > **Tip:** Click **+ Punch list columns** to add Location, Trade, Due date, Assigned to and a Done tick, plus punch-list statuses, in one click.
 
+## Link a field to other markups' values
+
+A **Number** column's field can follow other markups instead of being typed. For example, a room's area measurement can have a *Wall Length* column that adds up the wall measurements drawn beside it.
+
+1. Select the markup whose field you want to fill (the room), and open the [Properties panel](#properties).
+2. Under **Custom Columns**, click 🔗 beside the field.
+3. Tick the markups to add up. For each one, choose which value to take: its measurement, its length, area or volume, or one of its own number or calculation columns.
+4. Click **Link**.
+
+The field now shows the total, with 🔗 in front, and changes as soon as a linked markup does. Each value counts as its measurement shows it, at the page scale's precision (a wall that shows 20'-0" counts as 20 ft), or at its column's decimal places. A linked field cannot be typed into: click **Unlink** to keep its value as an ordinary one, or **Edit Link…** to choose other markups.
+
+- **Deleting a linked markup** removes it from the link, and the field adds up the markups left. Undo brings both back. If no linked markup is left, the field keeps its last value.
+- **A link cannot loop**: a field cannot follow a value that is worked out from the field itself.
+- **Saved files** carry the field's value as an ordinary column value, so Bluebeam Revu and other programs show the number. The link is kept in redcolumn's own data in the file. If the value is changed in another program, redcolumn shows the field as **Link broken** when the file is opened again: click **Restore Link** to go back to the linked total, or **Keep Value** to keep the new value and drop the link. A field whose linked markup is missing from the file is shown as broken the same way.
+
 ## Use the same columns every time
 
 - **Set as profile default** — new documents start with these columns and statuses.

@@ -74,6 +74,7 @@ export const MARKUP_FIELD_GROUPS = {
   assemblyInputs: 'assembly',
 
   fields: 'fields',
+  fieldLinks: 'prop',
 
   comment: 'prop',
   subject: 'prop',

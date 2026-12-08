@@ -1442,6 +1442,8 @@ export class MarkupStore implements MarkupDocument, TakeoffFacet, AiReviewFacet,
     if (!plan.remove.length) return;
     this.doc.transact(() => {
       for (const id of plan.remove) this.map.delete(id);
+      // Fields that were linked to the removed markups.
+      for (const m of plan.put) this.map.set(m.id, m);
     }, LOCAL);
   }
 
