@@ -4581,7 +4581,7 @@ export class MarkupTools implements ViewerOverlay {
       return 'crosshair';
     }
     this.updatePickTargets(pageIndex, toPoint(pt));
-    if (this.linkPick) return this.pickIds.length ? 'pointer' : 'grab';
+    if (this.linkPick) return this.pickIds.length ? 'copy' : 'grab';
     if (tool === 'stitchMove') return this.viewer.isStitched ? 'move' : 'not-allowed';
     if ((tool === 'select' || tool === 'matchLine') && this.gesture?.kind !== 'multi' && this.guideEndAt(toPoint(pt), pageIndex)) return 'grab';
     if (tool === 'painter') return this.hitAt(toPoint(pt)) ? 'copy' : 'not-allowed';

@@ -158,7 +158,8 @@ test.describe('linking to markup values', () => {
     await expect(bar).toBeHidden();
     expect((await roomOf(app)).fieldLinks?.wl?.sources).toHaveLength(1);
     expect((await roomOf(app)).fields?.wl).toBe('20');
-    // The tool in use before is back, and a click selects again.
-    expect((await app.toolState()).tool).not.toBe('pan');
+    // Picking ran in the Select tool, and the room stayed selected throughout.
+    expect((await app.toolState()).tool).toBe('select');
+    expect([...(await app.toolState()).selected]).toEqual([roomId]);
   });
 });

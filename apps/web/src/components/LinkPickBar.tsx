@@ -26,11 +26,12 @@ export function LinkPickBar({ tools, cellContext }: Props) {
   const ctxRef = useRef(cellContext);
   ctxRef.current = cellContext;
 
-  // The drawing hands clicked markups to the session while it is open; the tool in use is put back after.
+  // The drawing hands clicked markups to the session while it is open. Picking runs in the Select
+  // tool, which keeps the selection (so Properties keeps showing the field's markup); a click off
+  // markups pans. Select stays afterwards.
   useEffect(() => {
     if (!session || !tools) return;
-    const before = tools.getState().tool;
-    tools.setTool('pan');
+    if (tools.getState().tool !== 'select') tools.setTool('select');
     tools.setLinkPick({
       picked: () => new Set(linkPicking()?.picked.map((s) => s.id)),
       onPick: (id) => {
@@ -49,10 +50,7 @@ export function LinkPickBar({ tools, cellContext }: Props) {
         togglePicked(id, key ?? 'measurement');
       },
     });
-    return () => {
-      tools.setLinkPick(null);
-      if (tools.getState().tool === 'pan') tools.setTool(before);
-    };
+    return () => tools.setLinkPick(null);
     // One effect per session: it starts when one opens and ends when it closes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [!!session, tools]);
