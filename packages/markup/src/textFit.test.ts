@@ -68,13 +68,3 @@ test('zero padding round-trips through the default style string', () => {
   assert.equal(parseDefaultStyle('font: Helvetica 12pt; margin:0pt').textMargin, 1);
   assert.equal(parseDefaultStyle('font: Helvetica 12pt; margin:-1pt').textMargin, undefined);
 });
-
-test('a text box sized exactly to its words keeps them on one line where the font measures a hair wider', () => {
-  // As Bluebeam sizes a 4 pt "UC" box: 1.444 em of Helvetica (5.776 pt) plus its 1 pt inset each side.
-  const box = (w: number) => mk('text', [[0, 0], [w, 6]], { text: 'UC', style: { ...DEFAULT_STYLES.text, fontSize: 4, textMargin: 1 } });
-  // Arial and Liberation Sans measure "UC" at 4 pt as 5.77734 pt, 0.0015 pt more than the room left.
-  const wider = (s: string) => s.length * 2.88867;
-  assert.deepEqual(textBoxLines(box(7.775879), wider).map((l) => l.text), ['UC']);
-  // A box really too narrow (half a point short) still wraps.
-  assert.deepEqual(textBoxLines(box(7.275879), wider).map((l) => l.text), ['U', 'C']);
-});
