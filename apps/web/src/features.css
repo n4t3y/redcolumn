@@ -1761,16 +1761,18 @@
 
 /* The bar shown while markups are picked on the drawing for a field's link. */
 .link-pick-bar {
-  position: fixed;
-  inset-block-start: 56px;
+  /* At the bottom of the drawing, just above the page bar, where the eye already is while picking. */
+  position: absolute;
+  inset-block-end: 10px;
   inset-inline-start: 50%;
   transform: translateX(-50%);
-  z-index: 50;
+  z-index: 7;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 12px;
-  max-width: min(760px, 92vw);
+  width: max-content;
+  max-width: calc(100% - 24px);
   padding: 8px 12px;
   border: 1px solid var(--accent, var(--border));
   border-radius: 6px;
