@@ -37,6 +37,7 @@ import { familyFromPdfName } from './fonts';
 import { spansFromRichText } from './richText';
 import { baseTextStyle, type TextSpan } from './textSpans';
 import type { Viewport } from './viewports';
+import { hatchStyle } from './hatchRead';
 
 /** What import needs from an existing PDF annotation (matches pdf-core's PdfAnnotation). */
 export interface ImportableAnnotation {
@@ -808,7 +809,9 @@ function fromRaw(a: ImportableAnnotation, r: PdfDictValue, toPage: (x: number, y
     ...(textStyle.textColor && textStyle.textColor !== color ? { textColor: textStyle.textColor } : {}),
   };
   const measured = !!dict(r.Measure);
-  const fill = interior ? { fill: interior, ...(fillOpacity !== null && fillOpacity < 1 ? { fillOpacity } : {}) } : { fill: null };
+  // A Revu hatch (its standard set is ours) draws over the fill.
+  const hatch = hatchStyle(str(r.PatternName), colorHex(r.PatternColor), color, num(r.PatternTile));
+  const fill = { ...(interior ? { fill: interior, ...(fillOpacity !== null && fillOpacity < 1 ? { fillOpacity } : {}) } : { fill: null }), ...hatch };
   /**
    * Bluebeam /Curves: per curved vertex, its index and two Bézier handles (the one before it, the
    * one after). Segment i runs from vertex i (its after handle) to vertex i + 1 (its before handle);

@@ -1,6 +1,7 @@
 import { decodePDFRawStream, PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber, PDFRawStream, PDFRef, type PDFObject } from 'pdf-lib';
 import { arr, dict, nameOf, num, PdfName, refNum, str, type PdfDictValue, type PdfExtras, type PdfPageExtras, type PdfValue } from './bluebeam';
 import { toPdfValue } from './pdfValue';
+import { patternTile } from './hatchRead';
 import { AI_REVIEW_KEY, ASSEMBLIES_KEY, ESTIMATING_KEY, PORTALS_KEY, pageMatrix } from './export';
 import { isEmptyAiReview, sanitizeAiReview, type AiReviewData } from './aiReview';
 import { sanitizePortals, type Portal } from './portals';
@@ -42,6 +43,12 @@ export async function readPdfExtras(bytes: ArrayBuffer | Uint8Array): Promise<Pd
         const box = apBBox(ctx, entry);
         if (box) a = { ...a, APBBox: box };
       }
+      // A hatched shape (/Pattern): the size of one tile on the page, which gives the hatch's scale.
+      const pattern = refNum(a?.Pattern);
+      if (a && pattern !== null) {
+        const tile = patternTileOf(ctx, PDFRef.of(pattern));
+        if (tile) a = { ...a, PatternTile: tile };
+      }
       annots.push(a);
       const image = refNum(a?.Image);
       if (image !== null && !images.has(image)) {
@@ -81,6 +88,24 @@ export async function readPdfExtras(bytes: ArrayBuffer | Uint8Array): Promise<Pd
 }
 
 /** The /BBox of an annotation's normal appearance stream, or null. */
+/** A tiling pattern's tile edge on the page (`patternTile`), or null. */
+function patternTileOf(ctx: PDFDocument['context'], ref: PDFRef): number | null {
+  try {
+    const p = ctx.lookup(ref);
+    const d = p instanceof PDFRawStream ? p.dict : p instanceof PDFDict ? p : null;
+    const numberAt = (x: PDFObject | undefined) => {
+      const v = x ? ctx.lookup(x) : undefined;
+      return v instanceof PDFNumber ? v.asNumber() : null;
+    };
+    const step = numberAt(d?.get(PDFName.of('XStep')));
+    const m = d?.lookup(PDFName.of('Matrix'));
+    const matrix = m instanceof PDFArray ? m.asArray().map((x) => numberAt(x) ?? NaN) : null;
+    return patternTile(step, matrix && matrix.length === 6 && matrix.every(Number.isFinite) ? matrix : null);
+  } catch {
+    return null;
+  }
+}
+
 function apBBox(ctx: PDFDocument['context'], entry: PDFObject): number[] | null {
   try {
     const annot = entry instanceof PDFRef ? ctx.lookup(entry) : entry;
