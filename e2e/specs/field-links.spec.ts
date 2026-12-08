@@ -38,7 +38,9 @@ test.describe('linking to markup values', () => {
     await app.clicks([[300, 500], [400, 500]], 'enter');
     const walls = (await raw(app)).filter((m) => m.type === 'length');
     expect(walls).toHaveLength(2);
-    const [long, short] = walls[0]!.points[1]![0] === 500 ? [walls[0]!, walls[1]!] : [walls[1]!, walls[0]!];
+    // Clicked points land a hair off whole page points: tell the walls apart by their run.
+    const run = (m: Raw) => Math.abs(m.points[1]![0] - m.points[0]![0]);
+    const [long, short] = run(walls[0]!) > run(walls[1]!) ? [walls[0]!, walls[1]!] : [walls[1]!, walls[0]!];
 
     // Select the room and link its Wall Length to both walls.
     await app.page.evaluate((id) => window.__nb.tools.select([id]), (await roomOf(app)).id);
