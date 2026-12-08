@@ -217,6 +217,7 @@ import {
 import { Model3dDisplayPanel } from './model3d/DisplayPanel';
 import { gridAtPage, ringAround, type SheetHit } from './model3d/links';
 import { useIssueSync } from './model3d/useIssueSync';
+import { useFieldLinkSync } from './columns/useFieldLinkSync';
 import type { SheetSource } from './model3d/sheetOverlays';
 import { convertAsJob, convertFile } from './cad/open';
 import { cadSession, useCadConversion } from './cad/session';
@@ -9604,6 +9605,9 @@ export function App() {
             store,
           }));
       });
+
+  // Custom column fields linked to other markups follow them.
+  useFieldLinkSync([...pdfTabs(tabsA), ...pdfTabs(tabsB)].map((t) => t.store));
 
   // Issues raised in open models and their markups on open sheets kept in step.
   useIssueSync(

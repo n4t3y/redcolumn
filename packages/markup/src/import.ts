@@ -1,3 +1,4 @@
+import { markEditedLinks, remapLinkColumns, sanitizeFieldLinks } from './fieldLinks';
 import { sanitizeAiOrigin } from './aiReview';
 import { isLinkKind, type DetectedLink, type LinkKind } from '@nb/sheets';
 import { bulgeThrough, type Scale } from '@nb/measure';
@@ -393,6 +394,13 @@ export function importAnnotations(
           const attachment = data.attachment && !data.attachment.data && a.file ? { ...data.attachment, data: toBase64(a.file.data) } : data.attachment;
           const { pdfAnnot: _stale, ...rest } = data;
           const m = finish({ ...rest, pageIndex, ...(attachment ? { attachment } : {}) }, a, r, null, true);
+          // Linked custom column fields: a value changed in another program breaks its link.
+          const links = sanitizeFieldLinks(m.fieldLinks);
+          if (links) {
+            m.fieldLinks = links;
+            if (extras?.columns.length) remapLinkColumns(m, new Set(extras.columns.flatMap((c) => (str(c.Name)?.trim() ? [str(c.Name)!.trim()] : []))));
+            markEditedLinks(m);
+          } else delete m.fieldLinks;
           // An AI draft's record is checked like anything else read from a file.
           if (m.ai !== undefined) {
             const ai = sanitizeAiOrigin(m.ai);

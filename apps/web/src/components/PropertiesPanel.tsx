@@ -21,8 +21,11 @@ import {
   TEXT_PADDING,
   type FontFamily,
   type LineEnding,
+  type CustomColumn,
+  type FieldLink,
   type Markup,
   type MarkupDocument,
+  MarkupStore,
   type MarkupStyle,
   type Alignment,
   type BlendMode,
@@ -38,6 +41,8 @@ import {
 import { DEFAULT_SCALE, formatArea, formatLength, formatMeasure, formatVolume, isMeasureKind, measureDetails, measureValue, METERS_PER_UNIT, parseLength, QUANTITY, slopeAngle, slopeApplies, slopeNeedsRun, type ManualKind, type Scale, type Slope, type SlopeSpec } from '@nb/measure';
 import { defaultManualUnit, makeManual, manualEditValue, MANUAL_KIND_LABELS, MANUAL_UNITS } from '../measure/manualQuantity';
 import { gradeReadout, parseRotationInput } from '../markup/rotationInput';
+import { canLinkColumn, linkState, linkValueLabel } from '../columns/fieldLinks';
+import { LinkFieldDialog } from './LinkFieldDialog';
 import { isMarkupTool, type MarkupTools, type ToolsState } from '../markup/MarkupTools';
 import { cellsFor, customKey, type CellContext } from '../columns/listColumns';
 import { useWorkspace } from '../workspace/profiles';
@@ -469,8 +474,30 @@ function ArrangeSection({ chosen, tools }: { chosen: Markup[]; tools: MarkupTool
 /** The document's custom column values for the selected markups (edits apply to all of them). */
 function CustomFields({ markup: m, ids, store, readOnly, cellContext }: { markup: Markup; ids: string[]; store: MarkupDocument | null; readOnly: boolean; cellContext: CellContext }) {
   const cells = cellsFor(m, cellContext);
+  // Linking to markup values: one markup at a time, in a document that keeps linked values up to date.
+  const [linking, setLinking] = useState<CustomColumn | null>(null);
+  const mayLink = !readOnly && ids.length === 1 && store instanceof MarkupStore;
+  const setLinks = (columnId: string, link: FieldLink | undefined) => {
+    const next = { ...m.fieldLinks };
+    if (link) next[columnId] = link;
+    else delete next[columnId];
+    store?.update(m.id, { fieldLinks: Object.keys(next).length ? next : undefined });
+  };
   return (
     <Section title={msg('Custom Columns')}>
+      {linking && store && (
+        <LinkFieldDialog
+          markup={m}
+          column={linking}
+          markups={store.all()}
+          cellContext={cellContext}
+          onCancel={() => setLinking(null)}
+          onApply={(sources) => {
+            setLinks(linking.id, { sources, value: m.fieldLinks?.[linking.id]?.value ?? '' });
+            setLinking(null);
+          }}
+        />
+      )}
       {cellContext.columns.map((c) => {
         const raw = m.fields?.[c.id] ?? '';
         const commit = (v: string) => {
@@ -478,8 +505,53 @@ function CustomFields({ markup: m, ids, store, readOnly, cellContext }: { markup
         };
         const missing = c.required && c.type !== 'formula' && !raw.trim();
         const label = c.required ? `${c.name} *` : c.name;
+        const state = store ? linkState(m, c.id, (id) => !!store.get(id)) : null;
         let control: ReactNode;
-        if (c.type === 'formula') {
+        if (state) {
+          const names = state.link.sources.map((s) => {
+            const other = store?.get(s.id);
+            const id = other?.seq ? `#${other.seq}` : '';
+            return msg('{id} {name}: {value}', { id, name: other ? other.subject || MARKUP_LABELS[other.type] : msg('(deleted)'), value: linkValueLabel(s.key, cellContext.columns) });
+          });
+          control = (
+            <span className={`linked-field${state.broken ? ' broken' : ''}`}>
+              <span className="linked-value" title={msg('Linked to: {names}', { names: names.join(', ') })}>
+                🔗 {raw || '—'}
+              </span>
+              {state.broken && (
+                <span className="linked-warning" role="status">
+                  {state.missing.length
+                    ? msg('⚠ Link broken: {count, plural, one {a linked markup is} other {# linked markups are}} missing.', { count: state.missing.length })
+                    : msg('⚠ Link broken: the value was changed in another program.')}
+                </span>
+              )}
+              {!readOnly && state.broken && (
+                <button
+                  type="button"
+                  className="btn"
+                  title={msg('Go back to the total of the linked markups')}
+                  disabled={state.missing.length === state.link.sources.length}
+                  onClick={() => {
+                    const { broken: _broken, ...rest } = state.link;
+                    setLinks(c.id, { ...rest, sources: rest.sources.filter((s) => !state.missing.includes(s.id)) });
+                  }}
+                >
+                  {msg('Restore Link')}
+                </button>
+              )}
+              {!readOnly && (
+                <button type="button" className="btn" title={msg('Keep this value and stop following the linked markups')} onClick={() => setLinks(c.id, undefined)}>
+                  {state.broken ? msg('Keep Value') : msg('Unlink')}
+                </button>
+              )}
+              {mayLink && !state.broken && (
+                <button type="button" className="btn" title={msg('Choose the linked markups')} onClick={() => setLinking(c)}>
+                  {msg('Edit Link…')}
+                </button>
+              )}
+            </span>
+          );
+        } else if (c.type === 'formula') {
           const cell = cells[customKey(c.id)];
           control = <span className={`formula-value${cell?.error ? ' bad' : ''}`}>{cell?.error ? `⚠ ${cell.error}` : cell?.text || '—'}</span>;
         } else if (c.type === 'choice') {
@@ -516,6 +588,11 @@ function CustomFields({ markup: m, ids, store, readOnly, cellContext }: { markup
         return (
           <Row key={c.id} label={label}>
             {control}
+            {mayLink && !state && canLinkColumn(c) && (
+              <button type="button" className="btn link-field" title={msg('Link this field to other markups’ values')} aria-label={msg('Link {column} to markups', { column: c.name })} onClick={() => setLinking(c)}>
+                🔗
+              </button>
+            )}
           </Row>
         );
       })}
