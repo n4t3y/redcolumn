@@ -11740,6 +11740,8 @@ export function App() {
                 {import.meta.env.DEV && ctl && open && <TileDiagnostics viewer={ctl.viewer} />}
                 {ctl && open && <SlowDrawingPrompt viewer={ctl.viewer} doc={open.doc} fileId={open.file.id} />}
                 {open && <CadReportBar fileId={open.file.id} onConvertAgain={() => setCadAgain(open.file.id)} />}
+                {/* Linking to markup values: the bar sits at the bottom of the pane in front, above its page bar. */}
+                {!paneB && <LinkPickBar tools={activeTools ?? null} cellContext={cellContext} />}
                 {open && suggestion?.fileId === open.file.id && (
                   <div className="slow-drawing standard-suggestion" role="status">
                     <p>
@@ -11820,6 +11822,7 @@ export function App() {
                       <RecoveredMarkupsBar onKeep={() => { recoveredKept.add(openB.file.id); setSavedTick((n) => n + 1); }} onDiscard={() => void discardUnsavedChanges(openB)} />
                     )}
                     {openB && <CadReportBar fileId={openB.file.id} onConvertAgain={() => setCadAgain(openB.file.id)} />}
+                    {paneB && <LinkPickBar tools={activeTools ?? null} cellContext={cellContext} />}
                     {ctlB && openB && toolsStateB.textSelection && (
                       <TextSelectionBar tools={ctlB.tools} length={toolsStateB.textSelection.text.length} readOnly={openB.store.readOnly} onCopy={() => copyMarkups('b')} />
                     )}
@@ -12259,8 +12262,6 @@ export function App() {
           }}
         />
       )}
-      {/* Linking to markup values: markups picked on the drawing for a field's link. */}
-      <LinkPickBar tools={activeTools ?? null} cellContext={cellContext} />
       {multiplyFor &&
         (() => {
           const { c, o } = paneParts(multiplyFor);
