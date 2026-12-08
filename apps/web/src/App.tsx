@@ -218,6 +218,7 @@ import { Model3dDisplayPanel } from './model3d/DisplayPanel';
 import { gridAtPage, ringAround, type SheetHit } from './model3d/links';
 import { useIssueSync } from './model3d/useIssueSync';
 import { useFieldLinkSync } from './columns/useFieldLinkSync';
+import { LinkPickBar } from './components/LinkPickBar';
 import type { SheetSource } from './model3d/sheetOverlays';
 import { convertAsJob, convertFile } from './cad/open';
 import { cadSession, useCadConversion } from './cad/session';
@@ -12258,6 +12259,8 @@ export function App() {
           }}
         />
       )}
+      {/* Linking to markup values: markups picked on the drawing for a field's link. */}
+      <LinkPickBar tools={activeTools ?? null} cellContext={cellContext} />
       {multiplyFor &&
         (() => {
           const { c, o } = paneParts(multiplyFor);
