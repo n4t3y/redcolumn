@@ -7,8 +7,10 @@
 # in Apps, its own settings and recent files. It never updates itself from the main project's
 # releases (that would replace your changes): its update check looks at this fork.
 #
-# Version: the main project's major.minor, and its patch × 10000 + this workflow's run number
-# (0.1.25, run 52 → 0.1.250052). It goes up with every build here and every release there, so the
+# Version: the main project's major.minor, and its patch × 10000 + this build's number for that
+# version, counted from 1 again whenever the main project's version changes (0.1.25: 0.1.250001,
+# 0.1.250002, ...; 0.1.26: 0.1.260001, ...). The number is one more than the highest release this
+# fork has for that version. It goes up with every build here and every release there, so the
 # updater always sees a newer version, and it stays a plain x.y.z, which electron-updater needs.
 name: Fork build
 
@@ -76,13 +78,24 @@ jobs:
         id: version
         if: steps.check.outputs.skip != 'true'
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
+          # Every release tag this fork has (v0.1.250132, ...), for the next build number below.
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name' > "$RUNNER_TEMP/tags.txt"
           version=$(node -e '
             const fs = require("fs");
             const file = "apps/desktop/package.json";
             const pkg = JSON.parse(fs.readFileSync(file, "utf8"));
             const [major, minor, patch] = pkg.version.split(/[.+-]/).map(Number);
-            pkg.version = `${major}.${minor}.${patch * 10000 + Number(process.env.GITHUB_RUN_NUMBER)}`;
+            // This version's builds so far: tags v<major>.<minor>.<patch × 10000 + build>.
+            const tag = new RegExp(`^v${major}\\.${minor}\\.(\\d+)$`);
+            const built = fs.readFileSync(process.env.RUNNER_TEMP + "/tags.txt", "utf8").split("\n")
+              .map((t) => tag.exec(t.trim())).filter(Boolean).map((m) => Number(m[1]))
+              .filter((n) => Math.floor(n / 10000) === patch).map((n) => n % 10000);
+            const build = Math.max(0, ...built) + 1;
+            if (build > 9999) throw new Error(`build ${build} of ${pkg.version} would overflow into the next patch`);
+            pkg.version = `${major}.${minor}.${patch * 10000 + build}`;
             fs.writeFileSync(file, JSON.stringify(pkg, null, 2) + "\n");
             console.log(pkg.version);
           ')

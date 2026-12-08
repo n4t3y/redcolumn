@@ -60,8 +60,10 @@ official release can never replace your changes.
 It installs as **redcolumn custom**, with **CUSTOM** at the top of its window: a separate app beside
 the official redcolumn, with its own settings and recent files.
 
-Its version is the main project's, with the build number folded into the last part: main project
-0.1.25, build 52 → **0.1.250052**. That way every build is newer than the one before. The newest
+Its version is the main project's, with this fork's build number for that version folded into the
+last part: main project 0.1.25, build 52 → **0.1.250052**. The build number starts again at 1 when
+the main project's version changes (0.1.26 → **0.1.260001**), so the version shows which main
+project release it is built on, and every build is still newer than the one before. The newest
 five releases are kept.
 
 The start screen's **What's new** card lists the release you're running first: its version, and
