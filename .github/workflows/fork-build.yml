@@ -88,7 +88,7 @@ jobs:
             const file = "apps/desktop/package.json";
             const pkg = JSON.parse(fs.readFileSync(file, "utf8"));
             const [major, minor, patch] = pkg.version.split(/[.+-]/).map(Number);
-            // This version's builds so far: tags v<major>.<minor>.<patch × 10000 + build>.
+            // Builds of this version so far: tags v<major>.<minor>.<patch × 10000 + build>.
             const tag = new RegExp(`^v${major}\\.${minor}\\.(\\d+)$`);
             const built = fs.readFileSync(process.env.RUNNER_TEMP + "/tags.txt", "utf8").split("\n")
               .map((t) => tag.exec(t.trim())).filter(Boolean).map((m) => Number(m[1]))
