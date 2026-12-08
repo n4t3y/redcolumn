@@ -26,7 +26,9 @@ into a `change/*` branch.
 - **Find the root cause.** When a fix works around a missing capability (approximating a shape
   redcolumn cannot draw, rasterizing something vector, widening a tolerance), say so to the user and
   offer the core fix as its own issue. The user has asked for this explicitly before: a workaround
-  presented as a fix costs a second round trip.
+  presented as a fix costs a second round trip. When the core fix lands, cut its branch from the
+  workaround's (so they go upstream as one PR), say on the old issue that it is superseded, and
+  tell the user to close it: a closed issue drops out of the *What's new* card.
 
 ## 1. Open the fork issue
 
