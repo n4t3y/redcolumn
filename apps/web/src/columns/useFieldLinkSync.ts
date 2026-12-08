@@ -17,15 +17,15 @@ export function linkContext(store: MarkupStore): CellContext {
 }
 
 /**
- * Brings one document's linked fields up to date. The writes follow the linked markups: saved and
- * shared, but not an undo step of their own, so Undo takes back the user's edit and the fields
- * follow it back.
+ * Brings one document's linked fields up to date. The writes join the undo step of the edit that
+ * caused them (moving or deleting a linked markup), so Undo takes back both; they are never an
+ * undo step of their own.
  */
 export function syncFieldLinks(store: MarkupStore): void {
   if (store.readOnly) return;
   const updates = planLinkUpdates(store.all(), linkContext(store));
   if (!updates.length) return;
-  store.follow(() => {
+  store.followLatest(() => {
     for (const u of updates) store.update(u.id, { fields: u.fields, fieldLinks: u.fieldLinks });
   });
 }
