@@ -204,8 +204,29 @@ The order that worked (turnable arcs, fork #10 to #12, main project #592 and #59
      workflow runs from a fork; the user asks the maintainer in a comment.
    - *This branch is out-of-date*: **Update branch** (merge), not *Update with rebase*, so the
      fork's `custom` keeps merging cleanly.
-10. After the main project merges it: close the fork issues, label them `upstreamed`, delete the
-    `change/*` branches. The change returns through `master`.
+10. After the main project merges it, the next *Fork sync* retires the branch: a branch that adds
+    nothing to `master` is deleted and its issue labelled `upstreamed` and closed. Check that it
+    happened. A change that went upstream *with* an earlier one (#13 with #18) retires together
+    with it; close the earlier issue if it is still open.
+
+## When the main project has a change
+
+- **Merged as it is here:** retired by the sync (step 9.10). Nothing to do in `custom`.
+- **Merged with changes, or built by the main project on its own:** the branch still differs from
+  `master`, so `custom` keeps the fork's version where they differ. The sync reports *Upstreamed
+  with changes* for a merged PR; for a feature built independently, compare by hand. Show the
+  user both versions and let them choose. To take the main project's, undo the fork's change on
+  `custom` and retire the branch:
+
+  ```bash
+  git switch custom && git pull
+  git diff origin/master...origin/<branch> | git apply -R --3way   # the change's own diff, undone
+  # test as in step 5, commit "Drop change #<n>: the main project has it as #<upstream PR>", push
+  git push origin --delete <branch>
+  ```
+
+  Then close the fork issue with the `upstreamed` label. Never `git revert` a single merge of
+  the branch: the sync merges it into `custom` again whenever it changes.
 
 ## Reporting to the user
 

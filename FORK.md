@@ -77,7 +77,8 @@ release notes follow below it.
 
 1. It fast-forwards `master` to the main project's `master`.
 2. It merges `master` into every `change/*` branch, so each one stays up to date for a PR.
-3. It merges `master` and every `change/*` branch into `custom`.
+3. It retires any change the main project now has (see below).
+4. It merges `master` and every remaining `change/*` branch into `custom`.
 
 If a merge conflicts, it is skipped, never forced, and everything else is still synced. An issue
 labelled **sync-conflict** names the branch, the files and the commands to fix it. After you push
@@ -98,17 +99,40 @@ git remote add upstream https://github.com/ColbyGallagher/redcolumn.git
 3. Read [CONTRIBUTING.md](CONTRIBUTING.md) first. Anything bigger than a small fix needs an agreed issue in the
    main project before the PR. The *Fork change* issue has the same fields as the main project's
    template, so you can copy it across.
-4. After the main project merges it, close the fork issue and delete the `change/*` branch. The
-   change comes back to you through `master`.
+4. After the main project merges it, the sync takes care of the rest (next section).
 
-To **drop** a change you no longer want, delete its branch, then revert its merge on `custom`:
+## What is in the main project, and what is only here
+
+- **Only here:** every open `change/*` branch. The start screen's *What's new* card lists them, by
+  issue title: the changes in your build that the main project does not have. A change whose issue
+  is closed (superseded, or dropped) is left off the card.
+- **In the main project:** a change whose code `master` already has adds nothing to it any more,
+  however the main project merged it (squashed, merged or rewritten to the same code). The sync
+  checks every branch for this: it deletes such a branch, labels its issue **upstreamed** and closes
+  it, with a comment. Nothing needs removing from `custom`, which has the same code through
+  `master`, so nothing is doubled up.
+- **Merged, but changed:** when the main project merged the change's pull request with edits (or
+  wrote its own version), the branch still differs from `master`, and `custom` keeps this fork's
+  version wherever the two differ. The sync opens a **sync-conflict** issue, *Upstreamed with
+  changes*, with the commands to switch `custom` to the main project's version; a person decides.
+- A feature the main project builds on its own, with no pull request from here, cannot be spotted
+  automatically: if it does what one of your changes does, drop your change as below.
+
+To **drop** a change (no longer wanted, or replaced by the main project's version), undo its own
+changes on `custom`, then delete its branch and close its issue:
 
 ```bash
 git switch custom
 git pull
-git revert -m 1 <merge commit>
+git diff origin/master...origin/change/<n>-<slug> | git apply -R --3way
+# check and test, then
+git commit -am "Drop change #<n>: <why>"
 git push
+git push origin --delete change/<n>-<slug>
 ```
+
+(`git revert` of one merge commit is not enough: the sync merges each branch into `custom` again
+every time it changes.)
 
 ## Labels
 
@@ -117,7 +141,7 @@ git push
 | `fork-change` | An issue for one change. Creates its branch. |
 | `ready-for-upstream` | The change is ready to send to the main project. |
 | `sync-conflict` | Opened by the sync when a merge needs a person. |
-| `upstreamed` | Merged by the main project (set by hand). |
+| `upstreamed` | The main project has the change (set by the sync, which also closes the issue). |
 
 ## One-time setup
 

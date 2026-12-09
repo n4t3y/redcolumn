@@ -2,7 +2,8 @@
 # Keeps this fork in step with the main project. Run by .github/workflows/fork-sync.yml.
 #
 #   1. master    <- fast-forwarded to the main project's master (never edited by hand)
-#   2. change/*  <- master merged in, so each change stays ready for a PR to the main project
+#   2. change/*  <- master merged in, so each change stays ready for a PR to the main project;
+#                   a change the main project now has is retired (issue closed, branch deleted)
 #   3. custom    <- master and every change/* branch merged in (the version you use)
 #
 # A merge that conflicts is skipped, not forced: an issue labelled sync-conflict says what to fix,
@@ -127,6 +128,48 @@ for branch in $changes; do
   git checkout --quiet -B "$branch" "origin/${branch}"
   merge_and_push "$branch" "upstream/${BASE}" || git checkout --quiet -B "$branch" "origin/${branch}"
 done
+
+# 2b. A change the main project has taken in (its pull request merged, squashed or not, or the same
+# code arriving another way) adds nothing to master any more: retire it. Its fork issue is labelled
+# upstreamed and closed, and its branch deleted: nothing is lost, its commits stay in custom's
+# history and master has the code. A branch with no commits of its own yet (just cut) is left alone.
+master_tree=$(git rev-parse "upstream/${BASE}^{tree}")
+owner="${GITHUB_REPOSITORY%%/*}"
+kept=""
+for branch in $changes; do
+  issue=$(echo "$branch" | sed -nE "s#^${PREFIX}([0-9]+)-.*#\1#p")
+  own=$(git rev-list --no-merges --count "upstream/${BASE}..${branch}")
+  merged=$(git merge-tree --write-tree "upstream/${BASE}" "$branch" 2>/dev/null | head -n1)
+  if [ "$own" -gt 0 ] && [ "$merged" = "$master_tree" ]; then
+    if git push --quiet origin --delete "$branch"; then
+      echo "Retired ${branch}: the main project has it"
+      if [ -n "$issue" ]; then
+        gh issue comment "$issue" --body "The main project now has this change: \`${branch}\` adds nothing to its \`${BASE}\`, so the sync deleted the branch and closed this issue. The change stays in \`${INTEGRATION}\` through \`${BASE}\`.
+
+Sync run: ${RUN_URL}" || true
+        gh issue edit "$issue" --add-label upstreamed || true
+        gh issue close "$issue" || true
+      fi
+      continue
+    fi
+  fi
+  # Merged in the main project but not as it is here (changed in review, or done another way).
+  # Which version custom should keep is a person's call: report it, keep the branch.
+  pr=$(gh api "repos/${UPSTREAM_REPO}/pulls?head=${owner}:${branch}&state=closed" --jq '[.[] | select(.merged_at)][0].html_url // empty' 2>/dev/null || true)
+  if [ -n "$pr" ]; then
+    report "Upstreamed with changes: ${branch}" "The main project merged this change (${pr}), but its \`${BASE}\` differs from \`${branch}\`: the maintainer changed it, or it went in another way. \`${INTEGRATION}\` still has this fork's version wherever they differ.
+
+To keep the main project's version, take this fork's version out of \`${INTEGRATION}\` and retire the branch (FORK-AGENTS.md, *When the main project has a change*):
+\`\`\`bash
+git fetch origin
+git switch ${INTEGRATION} && git pull
+git diff origin/${BASE}...origin/${branch} | git apply -R --3way   # this fork's change, undone
+# check, test, commit, push; then delete origin/${branch} and close #${issue}
+\`\`\`"
+  fi
+  kept="${kept} ${branch}"
+done
+changes=$kept
 
 # 3. custom = master + every change branch.
 git checkout --quiet -B "$INTEGRATION" "origin/${INTEGRATION}"
