@@ -43,11 +43,13 @@ Fill in the new column by clicking its cells in the list, or in the [Properties 
 A **Number** column's field can follow other markups instead of being typed. For example, a room's area measurement can have a *Wall Length* column that adds up the wall measurements drawn beside it.
 
 1. Select the markup whose field you want to fill (the room), and open the [Properties panel](#properties).
-2. Under **Custom Columns**, click 🔗 beside the field.
-3. Tick the markups to add up. For each one, choose which value to take: its measurement, its length, area or volume, or one of its own number or calculation columns.
-4. Click **Link**.
+2. Under **Custom Columns**, click 🔗 beside the field. A bar appears over the drawing.
+3. Click the markups to add up on the drawing. Each one you click is highlighted and the bar shows the running total; click one again to take it out. You can move to other pages and pick markups there too. Clicking off markups moves the drawing as usual.
+4. Click **Done** (or press Enter). **Cancel** (or Esc) leaves the field as it was.
 
-The field now shows the total, with 🔗 in front, and changes as soon as a linked markup does. Each value counts as its measurement shows it, at the page scale's precision (a wall that shows 20'-0" counts as 20 ft), or at its column's decimal places. A linked field cannot be typed into: click **Unlink** to keep its value as an ordinary one, or **Edit Link…** to choose other markups.
+Each markup gives its measurement. To take another value (its length, area or volume, or one of its own number or calculation columns), or to pick markups from a list instead, click **Choose Values…** in the bar.
+
+The field now shows the total, with 🔗 in front, and changes as soon as a linked markup does. Each value counts as its measurement shows it, at the page scale's precision (a wall that shows 20'-0" counts as 20 ft), or at its column's decimal places. A linked field cannot be typed into: click **Unlink** to keep its value as an ordinary one, or **Edit Link…** to see its markups highlighted on the drawing and add or remove some.
 
 - **Deleting a linked markup** removes it from the link, and the field adds up the markups left. Undo brings both back. If no linked markup is left, the field keeps its last value.
 - **A link cannot loop**: a field cannot follow a value that is worked out from the field itself.
