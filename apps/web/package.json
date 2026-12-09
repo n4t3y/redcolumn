@@ -38,6 +38,7 @@
     "dictionary-en-au": "^3.0.0",
     "dictionary-en-gb": "^3.0.0",
     "dictionary-fr": "^3.0.0",
+    "dictionary-pt-pt": "^2.0.0",
     "node-forge": "^1.4.4",
     "nspell": "^2.1.5",
     "pdf-lib": "^1.17.1",
@@ -51,7 +52,7 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
-    "typescript": "5.9.3",
+    "typescript": "7.0.2",
     "vite": "~8.3.8",
     "vite-plugin-pwa": "^2.0.0",
     "workbox-window": "^7.4.1"

@@ -622,6 +622,10 @@ msgid "Delete this revision from the device?"
 msgstr "Supprimer cette révision de l’appareil ?"
 
 #: apps/web/src/App.tsx
+msgid "Delete {count} pages? Markups on them are deleted too."
+msgstr ""
+
+#: apps/web/src/App.tsx
 msgid "Delete {n, plural, one {# markup} other {# markups}}?"
 msgstr "Supprimer {n, plural, one {# marquage} other {# marquages}} ?"
 
@@ -3647,6 +3651,10 @@ msgstr "Sécurité…"
 #: apps/web/src/commands/appCommands.ts apps/web/src/components/SearchPanel.tsx
 msgid "Select All"
 msgstr "Tout sélectionner"
+
+#: apps/web/src/commands/appCommands.ts
+msgid "Select Next Markup Under Pointer"
+msgstr ""
 
 #: apps/web/src/commands/appCommands.ts
 msgid "Select Similar"
