@@ -123,7 +123,8 @@ jobs:
           for ref in $(git for-each-ref --format='%(refname:strip=3)' 'refs/remotes/origin/change/'); do
             # Nothing of its own beyond master (e.g. taken into the main project, squashed or not), or not in this build.
             [ "$(git merge-tree --write-tree origin/master "origin/$ref" 2>/dev/null | head -n1)" != "$(git rev-parse 'origin/master^{tree}')" ] || continue
-            [ -z "$(git rev-list --no-merges "HEAD..origin/$ref")" ] || { echo "$ref is not in this build"; continue; }
+            # Only the branch's own commits count: master may have moved on since this build began.
+            [ -z "$(git rev-list --no-merges "HEAD..origin/$ref" ^origin/master)" ] || { echo "$ref is not in this build"; continue; }
             n=$(echo "$ref" | sed -E 's#^change/([0-9]+)-.*#\1#')
             issue=$(gh api "repos/$GITHUB_REPOSITORY/issues/$n" --jq '[.state, .title] | @tsv' 2>/dev/null || printf 'open\t%s' "${ref#change/}")
             # A closed issue is done or superseded (its change lives on in a later branch): not listed.
