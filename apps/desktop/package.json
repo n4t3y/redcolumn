@@ -1,6 +1,6 @@
 {
   "name": "@nb/desktop",
-  "version": "0.1.25",
+  "version": "0.2.0",
   "private": true,
   "license": "Apache-2.0",
   "description": "PDF markup and takeoff for construction drawings",
@@ -21,7 +21,7 @@
     "electron": "^45.6.1",
     "electron-builder": "^26.18.0",
     "onnxruntime-web": "1.31.1",
-    "typescript": "5.9.3"
+    "typescript": "7.0.2"
   },
   "dependencies": {
     "electron-updater": "^6.8.11",
