@@ -34,6 +34,10 @@ permissions:
   # To report a failed build as an issue, with the end of its log.
   issues: write
 
+# gh acts on this fork, never on the main project (it would otherwise pick the upstream remote).
+env:
+  GH_REPO: ${{ github.repository }}
+
 jobs:
   windows:
     if: github.repository != 'ColbyGallagher/redcolumn'

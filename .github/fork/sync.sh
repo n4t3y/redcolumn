@@ -11,6 +11,9 @@
 set -uo pipefail
 
 UPSTREAM_REPO="${UPSTREAM_REPO:?}"
+# gh issue/pr commands act on this fork. Without GH_REPO, gh picks the "upstream" remote added
+# below and would write to the main project.
+export GH_REPO="${GH_REPO:-${GITHUB_REPOSITORY:?}}"
 BASE="${BASE_BRANCH:-master}"
 INTEGRATION="${INTEGRATION_BRANCH:-custom}"
 PREFIX="${CHANGE_PREFIX:-change/}"
