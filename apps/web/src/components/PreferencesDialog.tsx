@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { categoriesToXml, parseCategoriesXml } from '@nb/markup';
+import { categoriesToXml, parseCategoriesXml, type LineCap, type LineJoin } from '@nb/markup';
 import { AREA_LABELS, VOLUME_LABELS, type LengthUnit } from '@nb/measure';
 import { MOUSE_BINDINGS, type MouseBinding } from '@nb/model3d/controls';
 import { currentLocale, localeInfo, msg, msgc, msgParts, numberLocale, supportedNumberLocale } from '@nb/i18n';
@@ -326,6 +326,22 @@ export function PreferencesDialog({ author, onAuthor, onClose, initialCategory, 
           </option>
         ))}
       </select>
+    </Row>
+  );
+
+  /** A row of icon buttons, one of which is chosen (Inkscape's Join and Cap). */
+  const buttons = <K extends 'strokeCap' | 'strokeJoin'>(k: K, text: string, options: readonly (readonly [Settings[K], string, ReactNode])[]) => (
+    <Row>
+      {L(text, k)}
+      <span className="pref-seg-cell">
+        <span className="seg pref-seg" role="radiogroup" aria-label={text}>
+          {options.map(([v, t, icon]) => (
+            <button key={v} type="button" role="radio" aria-checked={d[k] === v} className={`seg-btn${d[k] === v ? ' active' : ''}`} title={t} aria-label={t} onClick={() => set({ [k]: v } as Partial<Settings>)}>
+              {icon}
+            </button>
+          ))}
+        </span>
+      </span>
     </Row>
   );
 
@@ -749,6 +765,16 @@ export function PreferencesDialog({ author, onAuthor, onClose, initialCategory, 
           ['ellipse', msg('Width and Height')],
         ])}
         <C>{check('sketchToScale', msg('Draw to Scale'), { title: msg('Type exact lengths, angles and sizes while drawing') })}</C>
+        {buttons('strokeJoin', msg('Line Join'), [
+          ['miter', msg('Miter join'), <JoinIcon key="miter" join="miter" />],
+          ['round', msg('Round join'), <JoinIcon key="round" join="round" />],
+          ['bevel', msg('Bevel join'), <JoinIcon key="bevel" join="bevel" />],
+        ])}
+        {buttons('strokeCap', msg('Line Cap'), [
+          ['butt', msg('Butt cap'), <CapIcon key="butt" cap="butt" />],
+          ['round', msg('Round cap'), <CapIcon key="round" cap="round" />],
+          ['square', msg('Square cap'), <CapIcon key="square" cap="square" />],
+        ])}
       </Grid>
     ),
     forms: () => (
@@ -1340,6 +1366,27 @@ export function PreferencesDialog({ author, onAuthor, onClose, initialCategory, 
         </footer>
       </div>
     </div>
+  );
+}
+
+/** A thick corner drawn with a join, its middle line over it (Tools › Sketch › Line Join). */
+function JoinIcon({ join }: { join: LineJoin }) {
+  return (
+    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor">
+      <path d="M7 24V9h17" strokeWidth="8" strokeLinejoin={join} opacity="0.45" />
+      <path d="M7 24V9h17" strokeWidth="1" />
+    </svg>
+  );
+}
+
+/** A thick line's end drawn with a cap, its middle line to the end point over it (Tools › Sketch › Line Cap). */
+function CapIcon({ cap }: { cap: LineCap }) {
+  return (
+    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor">
+      <path d="M-8 12H13" strokeWidth="10" strokeLinecap={cap} opacity="0.45" />
+      <path d="M0 12H13" strokeWidth="1" />
+      <circle cx="13" cy="12" r="1.5" fill="currentColor" stroke="none" />
+    </svg>
   );
 }
 

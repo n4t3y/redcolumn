@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 import type { ThemeChoice } from '../theme/themes';
 import type { PrintSetup } from '../documents/printLayout';
 import { DEFAULT_SCALE, SCALE_PRESETS, UNIT_PRECISION, type LengthUnit, type Scale } from '@nb/measure';
+import { DEFAULT_STROKE_ENDS, setStrokeEnds, type LineCap, type LineJoin } from '@nb/markup';
 import {
   clampViewDistance,
   DEFAULT_DISPLAY_PREFS,
@@ -221,6 +222,10 @@ export interface Settings {
    * by radius or diameter.
    */
   sketchEllipse: 'ellipse' | 'radius' | 'diameter';
+  /** How the ends of markup lines are drawn, on screen and in saved PDFs (Tools › Sketch › Cap). */
+  strokeCap: LineCap;
+  /** How the corners of markup lines are drawn, on screen and in saved PDFs (Tools › Sketch › Join). */
+  strokeJoin: LineJoin;
   /** Page colours on screen: as printed, Dark Mode (inverted) or the Dimmer. */
   pageFilter: 'none' | 'dark' | 'dim';
   /** Disable Line Weights: PDF lines drawn as hairlines. */
@@ -553,6 +558,8 @@ export const DEFAULT_SETTINGS: Settings = {
   showSpaces: true,
   sketchToScale: false,
   sketchEllipse: 'ellipse',
+  strokeCap: DEFAULT_STROKE_ENDS.cap,
+  strokeJoin: DEFAULT_STROKE_ENDS.join,
   pageFilter: 'none',
   thinLines: false,
   printPresets: [],
@@ -797,6 +804,7 @@ function applyDefaultScale(s: Settings) {
   Object.assign(DEFAULT_SCALE, { unit: s.lengthUnit, areaUnit: s.areaUnit, volumeUnit: s.volumeUnit, feetInches: false, precision: UNIT_PRECISION[s.lengthUnit] });
 }
 applyDefaultScale(current);
+setStrokeEnds({ cap: current.strokeCap, join: current.strokeJoin });
 
 export const settings = {
   get: (): Settings => current,
@@ -807,6 +815,7 @@ export const settings = {
   set(patch: Partial<Settings>) {
     current = { ...current, ...(patch.unitSystem ? switchUnitSystem(current, patch.unitSystem) : {}), ...patch };
     applyDefaultScale(current);
+    setStrokeEnds({ cap: current.strokeCap, join: current.strokeJoin });
     try {
       localStorage.setItem(KEY, JSON.stringify(current));
     } catch {

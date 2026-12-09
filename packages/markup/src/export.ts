@@ -7,6 +7,7 @@ import { countMarkerOutline, flatten, markupShape, type PathCmd } from './geomet
 import { COUNT_STYLE_FROM_PDF, COUNT_STYLE_TO_PDF, COUNT_SYMBOL_REF, countSymbolImageBox, countSymbolKey, type CountSymbol } from './countSymbol';
 import { connectorLabel } from './flowchart';
 import { lineStyleFonts, lineStyleReach, styledParts, type ArtText, type LineArt } from './lineStyle';
+import { pdfLineCap, pdfLineJoin, strokeEnds, strokeEndsOverhang } from './strokeEnds';
 import { arcPoints, circleThrough } from './arc';
 import { calloutLanding } from './callout';
 import { markupLines } from './textSelect';
@@ -575,7 +576,10 @@ function appearance(ctx: Ctx, m: Markup, rect: [number, number, number, number])
     const sin = Math.sin(a);
     ops.push(`${[cos, sin, -sin, cos, cx - cx * cos + cy * sin, cy - cx * sin - cy * cos].map(fmt).join(' ')} cm`);
   }
-  ops.push('/GS0 gs', `${fmt(style.width)} w`, '1 J 1 j', `${fmt(sr)} ${fmt(sg)} ${fmt(sb)} RG`);
+  // Line ends and corners as the preference sets them (round by default), as drawn on screen.
+  const ends = strokeEnds();
+  const cap = `${pdfLineCap(ends.cap)} J`;
+  ops.push('/GS0 gs', `${fmt(style.width)} w`, `${cap} ${pdfLineJoin(ends.join)} j`, `${fmt(sr)} ${fmt(sg)} ${fmt(sb)} RG`);
   if (m.type === 'highlighter') ops.push('0 J');
   let hatchPattern: PDFRef | null = null;
   const artFonts: Record<string, PDFRef> = {};
@@ -620,7 +624,7 @@ function appearance(ctx: Ctx, m: Markup, rect: [number, number, number, number])
     }
     ops.push(part.decoration ? '/GSD gs [] 0 d' : `/GS0 gs ${dashOp(dash)}`);
     // An exact dash pattern has flat ends, as it does in other viewers.
-    if (style.dashArray) ops.push(part.decoration ? '1 J' : '0 J');
+    if (style.dashArray) ops.push(part.decoration ? cap : '0 J');
     ops.push(pathOps(part.path));
     if (part.fill) {
       const [fr, fg, fb] = rgb(part.fill);
@@ -1054,6 +1058,14 @@ function boundsWithText(ctx: Ctx, m: Markup): { x: number; y: number; w: number;
     y -= reach;
     x1 += reach;
     y1 += reach;
+  }
+  // Square ends and mitered corners reach further past the points than round ones.
+  const over = strokeEndsOverhang(strokeEnds(), m.style.width);
+  if (over) {
+    x -= over;
+    y -= over;
+    x1 += over;
+    y1 += over;
   }
   return { x, y, w: x1 - x, h: y1 - y };
 }
