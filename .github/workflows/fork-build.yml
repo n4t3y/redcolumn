@@ -7,9 +7,10 @@
 # in Apps, its own settings and recent files. It never updates itself from the main project's
 # releases (that would replace your changes): its update check looks at this fork.
 #
-# Version: the main project's major.minor, and its patch × 10000 + this build's number for that
-# version, counted from 1 again whenever the main project's version changes (0.1.25: 0.1.250001,
-# 0.1.250002, ...; 0.1.26: 0.1.260001, ...). The number is one more than the highest release this
+# Version: the main project's major.minor, and its patch × 100000 + this build's number for that
+# version, counted from 1 again whenever the main project's version changes (0.2.0: 0.2.1, 0.2.2,
+# ... (read 0.2.000001); 0.2.1: 0.2.100001, 0.2.100002, ...; 0.2.25: 0.2.2500001, ...). Up to
+# 0.2.0 the build had four digits (0.1.250139). The number is one more than the highest release this
 # fork has for that version. It goes up with every build here and every release there, so the
 # updater always sees a newer version, and it stays a plain x.y.z, which electron-updater needs.
 name: Fork build
@@ -92,14 +93,14 @@ jobs:
             const file = "apps/desktop/package.json";
             const pkg = JSON.parse(fs.readFileSync(file, "utf8"));
             const [major, minor, patch] = pkg.version.split(/[.+-]/).map(Number);
-            // Builds of this version so far: tags v<major>.<minor>.<patch × 10000 + build>.
+            // Builds of this version so far: tags v<major>.<minor>.<patch × 100000 + build>.
             const tag = new RegExp(`^v${major}\\.${minor}\\.(\\d+)$`);
             const built = fs.readFileSync(process.env.RUNNER_TEMP + "/tags.txt", "utf8").split("\n")
               .map((t) => tag.exec(t.trim())).filter(Boolean).map((m) => Number(m[1]))
-              .filter((n) => Math.floor(n / 10000) === patch).map((n) => n % 10000);
+              .filter((n) => Math.floor(n / 100000) === patch).map((n) => n % 100000);
             const build = Math.max(0, ...built) + 1;
-            if (build > 9999) throw new Error(`build ${build} of ${pkg.version} would overflow into the next patch`);
-            pkg.version = `${major}.${minor}.${patch * 10000 + build}`;
+            if (build > 99999) throw new Error(`build ${build} of ${pkg.version} would overflow into the next patch`);
+            pkg.version = `${major}.${minor}.${patch * 100000 + build}`;
             fs.writeFileSync(file, JSON.stringify(pkg, null, 2) + "\n");
             console.log(pkg.version);
           ')

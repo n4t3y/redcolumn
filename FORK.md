@@ -61,9 +61,11 @@ It installs as **redcolumn custom**, with **CUSTOM** at the top of its window: a
 the official redcolumn, with its own settings and recent files.
 
 Its version is the main project's, with this fork's build number for that version folded into the
-last part: main project 0.1.25, build 52 → **0.1.250052**. The build number starts again at 1 when
-the main project's version changes (0.1.26 → **0.1.260001**), so the version shows which main
-project release it is built on, and every build is still newer than the one before. The newest
+last part as five digits: main project 0.2.1, build 52 → **0.2.100052**. The build number starts
+again at 1 when the main project's version changes (0.2.2 → **0.2.200001**), so the version shows
+which main project release it is built on, and every build is still newer than the one before. On a
+main version ending in .0 the leading zeros drop (0.2.0, build 1 → **0.2.1**, read 0.2.000001):
+versions cannot start a part with 0. Up to 0.2.0 the build had four digits (0.1.250139). The newest
 five releases are kept.
 
 The start screen's **What's new** card lists the release you're running first: its version, and
