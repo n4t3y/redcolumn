@@ -334,9 +334,9 @@ export function PreferencesDialog({ author, onAuthor, onClose, initialCategory, 
     <Row>
       {L(text, k)}
       <span className="pref-seg-cell">
-        <span className="seg pref-seg" role="radiogroup" aria-label={text}>
+        <span className="pref-seg" role="radiogroup" aria-label={text}>
           {options.map(([v, t, icon]) => (
-            <button key={v} type="button" role="radio" aria-checked={d[k] === v} className={`seg-btn${d[k] === v ? ' active' : ''}`} title={t} aria-label={t} onClick={() => set({ [k]: v } as Partial<Settings>)}>
+            <button key={v} type="button" role="radio" aria-checked={d[k] === v} className={`pref-seg-btn${d[k] === v ? ' active' : ''}`} title={t} aria-label={t} onClick={() => set({ [k]: v } as Partial<Settings>)}>
               {icon}
             </button>
           ))}
@@ -1369,12 +1369,25 @@ export function PreferencesDialog({ author, onAuthor, onClose, initialCategory, 
   );
 }
 
+/**
+ * A stroke drawn as Inkscape's stroke-style icons draw it: the thick line light, with a dark outline,
+ * and its middle line (the path) dark over it.
+ */
+function StrokeShape({ d, cap = 'butt', join = 'miter', width }: { d: string; cap?: LineCap; join?: LineJoin; width: number }) {
+  return (
+    <>
+      <path className="stroke-icon-edge" d={d} strokeWidth={width + 3} strokeLinecap={cap} strokeLinejoin={join} />
+      <path className="stroke-icon-body" d={d} strokeWidth={width} strokeLinecap={cap} strokeLinejoin={join} />
+    </>
+  );
+}
+
 /** A thick corner drawn with a join, its middle line over it (Tools › Sketch › Line Join). */
 function JoinIcon({ join }: { join: LineJoin }) {
   return (
-    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor">
-      <path d="M7 24V9h17" strokeWidth="8" strokeLinejoin={join} opacity="0.45" />
-      <path d="M7 24V9h17" strokeWidth="1" />
+    <svg className="stroke-icon" viewBox="0 0 32 32" width="30" height="30" aria-hidden="true" fill="none">
+      <StrokeShape d="M10 34V12h24" join={join} width={13} />
+      <path className="stroke-icon-path" d="M10 34V12h24" strokeWidth="2" />
     </svg>
   );
 }
@@ -1382,10 +1395,10 @@ function JoinIcon({ join }: { join: LineJoin }) {
 /** A thick line's end drawn with a cap, its middle line to the end point over it (Tools › Sketch › Line Cap). */
 function CapIcon({ cap }: { cap: LineCap }) {
   return (
-    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor">
-      <path d="M-8 12H13" strokeWidth="10" strokeLinecap={cap} opacity="0.45" />
-      <path d="M0 12H13" strokeWidth="1" />
-      <circle cx="13" cy="12" r="1.5" fill="currentColor" stroke="none" />
+    <svg className="stroke-icon" viewBox="0 0 32 32" width="30" height="30" aria-hidden="true" fill="none">
+      <StrokeShape d="M16 34V14" cap={cap} width={16} />
+      <path className="stroke-icon-path" d="M16 34V14" strokeWidth="2" />
+      <circle className="stroke-icon-dot" cx="16" cy="14" r="2.2" />
     </svg>
   );
 }
