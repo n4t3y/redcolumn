@@ -69,7 +69,9 @@ export { SNAPSHOT_SCALE_MAX, SNAPSHOT_SCALE_MIN, scaleSnapshot, snapshotScale } 
 export { base64ToBytes, bytesToBase64, hasVector, mirrorVector, pictureMatrix, pictureSegments, userToShown, type Matrix as PictureMatrix } from './vectorPicture';
 export { DEFAULT_STAMPS, DYNAMIC_FIELD_NAMES, fillStampFieldsNow, formStamp, isDynamicFieldName, refillStamp, removeFieldToken, renameFieldToken, resolveStamp, setStampField, STAMP_FIELDS, stampAspect, stampColor, stampFieldValues, stampFormColor, withFieldValues, type StampArt, type StampArtText, type StampContent, type StampDef, type StampField, type StampForm, type StampLineKind, type StampOption, type StampValues } from './stamp';
 export { imageDimensions, imageStamp, imageStampName, MAX_STAMP_IMAGE_BYTES, MAX_STAMP_IMAGE_PIXELS, MAX_STAMP_IMAGE_SIDE, STAMP_IMAGE_BUDGET, STAMP_IMAGE_SIDES, stampImageSize } from './stampImage';
-export { artStamp, parseStampPdf, revuFields, textStamp, type ParsedStamp, type StampPdfText } from './stampPdf';
+export { artStamp, embeddedStampDef, parseStampPdf, revuFields, textStamp, type ParsedStamp, type StampPdfText } from './stampPdf';
+export { MAX_LIBRARY_STAMPS, parseStampLibrary, sanitizeStampDef, serializeStampLibrary, STAMP_LIBRARY_FORMAT, STAMP_LIBRARY_VERSION } from './stampLibrary';
+export { STAMP_PIECE_KEY, stampToPdf } from './stampPdfWrite';
 export {
   actionTarget,
   bookmarkPos,
@@ -140,9 +142,10 @@ export { importAnnotations, type ImportableAnnotation, type ImportResult } from 
 export { markupDigest, unchangedSinceImport } from './digest';
 export { autoSizedPoints, canAutoSize, canRoundCorners, defaultCornerRadius, markupColours, recolouredStyle } from './edits';
 export { bluebeamColumnId, importColumns, importStatuses, statusIdOf, type PdfExtras } from './bluebeam';
-export { planPageOps, rotatePagePoint, type PageOperation, type PagePlan } from './pages';
+export { pageAfter, planPageOps, rotatePagePoint, type PageOperation, type PagePlan } from './pages';
 export { parseBtx, parsePdfObject, pdfColor, toolStyle, toolType, type RevuToolSource, type ToolChestItem, type ToolSet } from './toolchest';
 export { BTX_TYPES, writeBhx, writeBlx, writeBpx, writeBtx } from './revuWrite';
 export type { Dropped } from './diagnostics';
 export { markupSnapPoints } from './snapPoints';
 export * from './cad';
+export { itemsFrom, splitCount, type CountSplit } from './countSplit';

@@ -40,7 +40,8 @@ test('pseudo-locales', () => {
   assert.match(msg('Open…'), /^\[\[Öþéñ ~+\]\]…$/);
   activate('ar-XB');
   assert.equal(currentLocale().dir, 'rtl');
-  assert.ok(msg('Open…').endsWith('…'), 'the closing ellipsis stays last right to left too');
+  // The text sits inside right-to-left override marks (U+202E ... U+202C); the ellipsis stays outside, last.
+  assert.equal(msg('Open…'), '‮Open‬…');
   assert.equal(msg('Hi {name}', { name: 'Ann' }), '‮Hi ‬Ann');
   activate('en');
 });
@@ -67,7 +68,9 @@ test('matching the user’s languages', () => {
   const all = [...LOCALES, de, ptBR];
   assert.equal(matchLocale(['de-AT', 'en'], all), 'de');
   assert.equal(matchLocale(['es-ES', 'de'], all), 'de');
-  assert.equal(matchLocale(['pt-PT'], all), 'pt-BR');
+  assert.equal(matchLocale(['pt-PT'], all), 'pt-PT', 'registered exactly');
+  assert.equal(matchLocale(['pt-BR'], all), 'pt-BR');
+  assert.equal(matchLocale(['pt-AO'], all), 'pt-PT', 'another region of a language takes the first registered one');
   assert.equal(matchLocale(['ja'], all), 'en');
   assert.equal(matchLocale(['ar'], all), 'en', 'pseudo-locales never match by language');
   assert.equal(matchLocale(['en-XA'], all), 'en-XA');

@@ -119,3 +119,8 @@ test('a custom page strip size takes any whole percentage from 100 to 200', () =
 test('a saved page strip size out of range or not a number falls back to 100%', () => {
   for (const size of [0, 99, 99.4, 200.5, 201, 400, -150, Number.NaN, Number.POSITIVE_INFINITY, '150', null, undefined]) assert.equal(pageStripScale(size), 1, String(size));
 });
+
+test('pickboxCursor defaults to false and parses from exported preferences', () => {
+  assert.equal(DEFAULT_SETTINGS.pickboxCursor, false);
+  assert.deepEqual(settings.parse(JSON.stringify({ settings: { pickboxCursor: true } })), { pickboxCursor: true });
+});

@@ -73,12 +73,31 @@ test.describe('document pages', () => {
     expect((await pdfPages((await saveAs(app)).bytes)).map((p) => p.rotation)).toEqual([270, 0, 0]);
   });
 
+  test('document.rotatePages turns every selected thumbnail, not just the first', async ({ app }) => {
+    await app.cmd('document.thumbnails');
+    const thumbs = app.page.locator('.thumbs .thumb');
+    await expect.poll(() => thumbs.count()).toBe(3);
+    await thumbs.nth(0).click();
+    await thumbs.nth(2).click({ modifiers: ['Control'] });
+    await app.cmd('document.rotatePages');
+    await expectPages(app, [[H, W], [W, H], [H, W]]);
+    expect((await pdfPages((await saveAs(app)).bytes)).map((p) => p.rotation)).toEqual([90, 0, 90]);
+  });
+
   test('document.deletePages deletes the current page', async ({ app }) => {
     await goTo(app, 2);
     await app.cmd('document.deletePages');
     await expectPages(app, [[W, H], [W, H]]);
     await expect.poll(() => app.search('DOOR SCHEDULE')).toEqual([]);
     expect(await app.search('GENERAL NOTES')).toEqual([2]);
+  });
+
+  test('deleting the page in view goes to the one before it', async ({ app }) => {
+    await goTo(app, 3);
+    await app.cmd('document.deletePages');
+    await expectPages(app, [[W, H], [W, H]]);
+    // The old page 2, now the last one.
+    await expect.poll(() => app.page.evaluate(() => window.__nb.viewer.currentPageIndex)).toBe(1);
   });
 
   test('document.deletePages needs two pages or more', async ({ app }) => {

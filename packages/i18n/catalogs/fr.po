@@ -622,6 +622,10 @@ msgid "Delete this revision from the device?"
 msgstr "Supprimer cette révision de l’appareil ?"
 
 #: apps/web/src/App.tsx
+msgid "Delete {count} pages? Markups on them are deleted too."
+msgstr ""
+
+#: apps/web/src/App.tsx
 msgid "Delete {n, plural, one {# markup} other {# markups}}?"
 msgstr "Supprimer {n, plural, one {# marquage} other {# marquages}} ?"
 
@@ -632,6 +636,10 @@ msgstr "Supprimer {these} ? Les marquages sur {value} sont également supprimé
 #: apps/web/src/App.tsx
 msgid "Deleting the field"
 msgstr "Suppression du champ"
+
+#: apps/web/src/App.tsx
+msgid "Desktop file access is not available."
+msgstr ""
 
 #: apps/web/src/App.tsx
 msgid "Dimension Text"
@@ -1059,6 +1067,10 @@ msgid "Lock"
 msgstr "Verrouiller"
 
 #: apps/web/src/App.tsx
+msgid "Lock Toolbar"
+msgstr ""
+
+#: apps/web/src/App.tsx
 msgid "Long-term validation not added: {value}"
 msgstr "Validation à long terme non ajoutée : {value}"
 
@@ -1386,7 +1398,7 @@ msgstr "Ouvrir le panneau latéral"
 msgid "Open…"
 msgstr "Ouvrir…"
 
-#: apps/web/src/App.tsx
+#: apps/web/src/App.tsx apps/web/src/components/PrintDialog.tsx
 msgid "Order"
 msgstr "Ordre"
 
@@ -1758,7 +1770,7 @@ msgstr "Même taille"
 msgid "Same Width"
 msgstr "Même largeur"
 
-#: apps/web/src/App.tsx apps/web/src/commands/appCommands.ts apps/web/src/components/AssembliesDialog.tsx apps/web/src/components/ColumnsDialog.tsx apps/web/src/components/DocumentPropertiesDialog.tsx apps/web/src/components/ItemsDialog.tsx apps/web/src/components/LayersPanel.tsx apps/web/src/components/LineStylesDialog.tsx apps/web/src/components/MarkupList.tsx apps/web/src/components/PreferencesDialog.tsx apps/web/src/components/ProductListsDialog.tsx apps/web/src/components/ScriptsDialog.tsx apps/web/src/components/SignaturesPanel.tsx apps/web/src/components/TemplatesDialog.tsx apps/web/src/components/ToolLibraryReview.tsx apps/web/src/components/UnsavedChangesDialog.tsx apps/web/src/desktop/mainStrings.ts apps/web/src/takeoff/PortalDialog.tsx
+#: apps/web/src/App.tsx apps/web/src/commands/appCommands.ts apps/web/src/components/AssembliesDialog.tsx apps/web/src/components/ColumnsDialog.tsx apps/web/src/components/DocumentPropertiesDialog.tsx apps/web/src/components/ItemsDialog.tsx apps/web/src/components/LayersPanel.tsx apps/web/src/components/LineStylesDialog.tsx apps/web/src/components/MarkupList.tsx apps/web/src/components/PreferencesDialog.tsx apps/web/src/components/PrintDialog.tsx apps/web/src/components/ProductListsDialog.tsx apps/web/src/components/ScriptsDialog.tsx apps/web/src/components/SignaturesPanel.tsx apps/web/src/components/TemplatesDialog.tsx apps/web/src/components/ToolLibraryReview.tsx apps/web/src/components/UnsavedChangesDialog.tsx apps/web/src/desktop/mainStrings.ts apps/web/src/takeoff/PortalDialog.tsx
 msgid "Save"
 msgstr "Enregistrer"
 
@@ -2315,6 +2327,10 @@ msgstr "Dissocier"
 msgid "Unlock"
 msgstr "Déverrouiller"
 
+#: apps/web/src/App.tsx
+msgid "Unlock Toolbar"
+msgstr ""
+
 #: apps/web/src/App.tsx apps/web/src/components/Library.tsx apps/web/src/components/PreferencesDialog.tsx
 msgid "Unsaved changes"
 msgstr "Modifications non enregistrées"
@@ -2369,6 +2385,10 @@ msgstr "{dir} XFDF a échoué : {value}"
 
 #: apps/web/src/App.tsx
 msgid "You can view this document but not change it."
+msgstr ""
+
+#: apps/web/src/App.tsx
+msgid "You have no stamps of your own to export. Make or import one in Tools › Stamp › Manage Stamps."
 msgstr ""
 
 #: apps/web/src/App.tsx
@@ -3252,6 +3272,10 @@ msgid "Export Markups for Excel"
 msgstr "Exporter les marquages pour Excel"
 
 #: apps/web/src/commands/appCommands.ts
+msgid "Export Stamps…"
+msgstr ""
+
+#: apps/web/src/commands/appCommands.ts
 msgid "Find Text"
 msgstr "Rechercher du texte"
 
@@ -3621,6 +3645,10 @@ msgid "Select All"
 msgstr "Tout sélectionner"
 
 #: apps/web/src/commands/appCommands.ts
+msgid "Select Next Markup Under Pointer"
+msgstr ""
+
+#: apps/web/src/commands/appCommands.ts
 msgid "Select Similar"
 msgstr "Sélectionner les éléments similaires"
 
@@ -3711,6 +3739,10 @@ msgstr ""
 #: apps/web/src/commands/appCommands.ts
 msgid "Sponsor"
 msgstr "Soutenir le projet"
+
+#: apps/web/src/commands/appCommands.ts
+msgid "Stapler…"
+msgstr ""
 
 #: apps/web/src/commands/appCommands.ts
 msgid "Start a polylength or area first"
@@ -4032,7 +4064,7 @@ msgstr "Ajuste l’image sélectionnée. Annuler la rétablit."
 msgid "Applies to the {count} selected pictures; the first is shown."
 msgstr "S’applique aux {count} images sélectionnées ; la première est affichée."
 
-#: apps/web/src/components/AdjustImageDialog.tsx apps/web/src/components/ApplyRedactionsDialog.tsx apps/web/src/components/ApplyStitchingDialog.tsx apps/web/src/components/AskText.tsx apps/web/src/components/AssembliesDialog.tsx apps/web/src/components/AssemblyInputs.tsx apps/web/src/components/BatchDialog.tsx apps/web/src/components/BulkInsertDialog.tsx apps/web/src/components/CadConvertDialog.tsx apps/web/src/components/CalibrateDialog.tsx apps/web/src/components/CameraDialog.tsx apps/web/src/components/ChangeColoursDialog.tsx apps/web/src/components/ColumnsDialog.tsx apps/web/src/components/CombineDialog.tsx apps/web/src/components/CommentDialog.tsx apps/web/src/components/CompareDialog.tsx apps/web/src/components/ComparePagePicker.tsx apps/web/src/components/CountToolDialog.tsx apps/web/src/components/DeletePagesDialog.tsx apps/web/src/components/DigitalSignatures.tsx apps/web/src/components/DocumentPropertiesDialog.tsx apps/web/src/components/EraseRegionsPanel.tsx apps/web/src/components/ExportDialog.tsx apps/web/src/components/FilterBuilderDialog.tsx apps/web/src/components/HeaderFooterDialog.tsx apps/web/src/components/HyperlinkDialog.tsx apps/web/src/components/ImportExcelDialog.tsx apps/web/src/components/ItemsDialog.tsx apps/web/src/components/JobsBar.tsx apps/web/src/components/LabelRegionsPanel.tsx apps/web/src/components/LineStylesDialog.tsx apps/web/src/components/ManualQuantityDialog.tsx apps/web/src/components/MeasurementsPanel.tsx apps/web/src/components/MultiplyDialog.tsx apps/web/src/components/NewPdfDialog.tsx apps/web/src/components/OcrDialog.tsx apps/web/src/components/PageToolsDialog.tsx apps/web/src/components/PictureColoursDialog.tsx apps/web/src/components/PreferencesDialog.tsx apps/web/src/components/PrintDialog.tsx apps/web/src/components/ProcessDialog.tsx apps/web/src/components/ProductListsDialog.tsx apps/web/src/components/ProjectsPanel.tsx apps/web/src/components/PublishDialog.tsx apps/web/src/components/RegisterDialogs.tsx apps/web/src/components/ReportsDialog.tsx apps/web/src/components/RevuMigrationDialog.tsx apps/web/src/components/ScaleRegionsPanel.tsx apps/web/src/components/ScaleRequiredDialog.tsx apps/web/src/components/ScaleToLengthDialog.tsx apps/web/src/components/SecurityDialog.tsx apps/web/src/components/SetScaleDialog.tsx apps/web/src/components/SetsPanel.tsx apps/web/src/components/SheetSyncDialog.tsx apps/web/src/components/SignaturesPanel.tsx apps/web/src/components/SlipSheetDialog.tsx apps/web/src/components/SoundDialog.tsx apps/web/src/components/StampsDialog.tsx apps/web/src/components/StepUpDialog.tsx apps/web/src/components/TableDialog.tsx apps/web/src/components/TakeoffReview.tsx apps/web/src/components/TemplatesDialog.tsx apps/web/src/components/ToolLibraryReview.tsx apps/web/src/components/UnsavedChangesDialog.tsx apps/web/src/components/sessions/InviteDialog.tsx apps/web/src/components/sessions/SessionDialogs.tsx apps/web/src/connect/ConnectView.tsx apps/web/src/review/CreateProjectForm.tsx apps/web/src/review/ProjectDocumentsPanel.tsx apps/web/src/takeoff/PortalDialog.tsx
+#: apps/web/src/components/AdjustImageDialog.tsx apps/web/src/components/ApplyRedactionsDialog.tsx apps/web/src/components/ApplyStitchingDialog.tsx apps/web/src/components/AskText.tsx apps/web/src/components/AssembliesDialog.tsx apps/web/src/components/AssemblyInputs.tsx apps/web/src/components/BatchDialog.tsx apps/web/src/components/BulkInsertDialog.tsx apps/web/src/components/CadConvertDialog.tsx apps/web/src/components/CalibrateDialog.tsx apps/web/src/components/CameraDialog.tsx apps/web/src/components/ChangeColoursDialog.tsx apps/web/src/components/ColumnsDialog.tsx apps/web/src/components/CombineDialog.tsx apps/web/src/components/CommentDialog.tsx apps/web/src/components/CompareDialog.tsx apps/web/src/components/ComparePagePicker.tsx apps/web/src/components/CountToolDialog.tsx apps/web/src/components/DeletePagesDialog.tsx apps/web/src/components/DigitalSignatures.tsx apps/web/src/components/DocumentPropertiesDialog.tsx apps/web/src/components/EraseRegionsPanel.tsx apps/web/src/components/ExportDialog.tsx apps/web/src/components/FilterBuilderDialog.tsx apps/web/src/components/HeaderFooterDialog.tsx apps/web/src/components/HyperlinkDialog.tsx apps/web/src/components/ImportExcelDialog.tsx apps/web/src/components/ItemsDialog.tsx apps/web/src/components/JobsBar.tsx apps/web/src/components/LabelRegionsPanel.tsx apps/web/src/components/LineStylesDialog.tsx apps/web/src/components/ManualQuantityDialog.tsx apps/web/src/components/MeasurementsPanel.tsx apps/web/src/components/MultiplyDialog.tsx apps/web/src/components/NewPdfDialog.tsx apps/web/src/components/OcrDialog.tsx apps/web/src/components/PageToolsDialog.tsx apps/web/src/components/PictureColoursDialog.tsx apps/web/src/components/PreferencesDialog.tsx apps/web/src/components/PrintDialog.tsx apps/web/src/components/ProcessDialog.tsx apps/web/src/components/ProductListsDialog.tsx apps/web/src/components/ProjectsPanel.tsx apps/web/src/components/PublishDialog.tsx apps/web/src/components/RegisterDialogs.tsx apps/web/src/components/ReportsDialog.tsx apps/web/src/components/RevuMigrationDialog.tsx apps/web/src/components/ScaleRegionsPanel.tsx apps/web/src/components/ScaleRequiredDialog.tsx apps/web/src/components/ScaleToLengthDialog.tsx apps/web/src/components/SecurityDialog.tsx apps/web/src/components/SetScaleDialog.tsx apps/web/src/components/SetsPanel.tsx apps/web/src/components/SheetSyncDialog.tsx apps/web/src/components/SignaturesPanel.tsx apps/web/src/components/SlipSheetDialog.tsx apps/web/src/components/SoundDialog.tsx apps/web/src/components/StampsDialog.tsx apps/web/src/components/StaplerDialog.tsx apps/web/src/components/StepUpDialog.tsx apps/web/src/components/TableDialog.tsx apps/web/src/components/TakeoffReview.tsx apps/web/src/components/TemplatesDialog.tsx apps/web/src/components/ToolLibraryReview.tsx apps/web/src/components/UnsavedChangesDialog.tsx apps/web/src/components/sessions/InviteDialog.tsx apps/web/src/components/sessions/SessionDialogs.tsx apps/web/src/connect/ConnectView.tsx apps/web/src/review/CreateProjectForm.tsx apps/web/src/review/ProjectDocumentsPanel.tsx apps/web/src/takeoff/PortalDialog.tsx
 msgid "Cancel"
 msgstr "Annuler"
 
@@ -4384,7 +4416,7 @@ msgstr "Tous les exemples"
 msgid "Examples ▾"
 msgstr "Exemples ▾"
 
-#: apps/web/src/components/AssembliesDialog.tsx apps/web/src/components/DigitalSignatures.tsx apps/web/src/components/LayersPanel.tsx apps/web/src/components/MenuBar.tsx apps/web/src/components/PreferencesDialog.tsx apps/web/src/components/ProfilesDialog.tsx apps/web/src/components/PublishDialog.tsx apps/web/src/components/RegisterDialogs.tsx apps/web/src/components/ReportsDialog.tsx apps/web/src/components/TemplatesDialog.tsx
+#: apps/web/src/components/AssembliesDialog.tsx apps/web/src/components/DigitalSignatures.tsx apps/web/src/components/LayersPanel.tsx apps/web/src/components/MenuBar.tsx apps/web/src/components/PreferencesDialog.tsx apps/web/src/components/ProfilesDialog.tsx apps/web/src/components/PublishDialog.tsx apps/web/src/components/RegisterDialogs.tsx apps/web/src/components/ReportsDialog.tsx apps/web/src/components/StampsDialog.tsx apps/web/src/components/TemplatesDialog.tsx
 msgid "Export"
 msgstr "Exporter"
 
@@ -4708,7 +4740,7 @@ msgstr "Entrée {name}"
 msgid "Inputs: {name}"
 msgstr "Entrées : {name}"
 
-#: apps/web/src/components/AssemblyInputs.tsx apps/web/src/components/CommentDialog.tsx apps/web/src/components/ComparePagePicker.tsx apps/web/src/components/ExportDialog.tsx apps/web/src/components/HeaderFooterDialog.tsx apps/web/src/components/HyperlinkDialog.tsx apps/web/src/components/ManualQuantityDialog.tsx apps/web/src/components/PageToolsDialog.tsx apps/web/src/components/ProcessDialog.tsx apps/web/src/components/ProjectsPanel.tsx apps/web/src/components/sessions/SessionDialogs.tsx
+#: apps/web/src/components/AssemblyInputs.tsx apps/web/src/components/CombineDialog.tsx apps/web/src/components/CommentDialog.tsx apps/web/src/components/ComparePagePicker.tsx apps/web/src/components/ExportDialog.tsx apps/web/src/components/HeaderFooterDialog.tsx apps/web/src/components/HyperlinkDialog.tsx apps/web/src/components/ManualQuantityDialog.tsx apps/web/src/components/PageToolsDialog.tsx apps/web/src/components/ProcessDialog.tsx apps/web/src/components/ProjectsPanel.tsx apps/web/src/components/sessions/SessionDialogs.tsx
 msgid "OK"
 msgstr "OK"
 
@@ -4960,7 +4992,7 @@ msgstr "Libellés de page (AutoMark)"
 msgid "Page Setup"
 msgstr "Mise en page"
 
-#: apps/web/src/components/BatchDialog.tsx apps/web/src/components/ReportsDialog.tsx
+#: apps/web/src/components/BatchDialog.tsx apps/web/src/components/PrintDialog.tsx apps/web/src/components/ReportsDialog.tsx
 msgid "Paper"
 msgstr "Papier"
 
@@ -5384,7 +5416,7 @@ msgstr "Cliquez du côté des copies"
 msgid "Click where the copy goes through"
 msgstr "Cliquez à l’endroit où passe la copie"
 
-#: apps/web/src/components/CadBar.tsx
+#: apps/web/src/components/CadBar.tsx apps/web/src/components/PrintDialog.tsx
 msgid "Copies"
 msgstr "Copies"
 
@@ -5890,7 +5922,7 @@ msgstr "{count, plural, one {# réponse} other {# réponses}}"
 msgid "{open} open, {closed} closed on {count, plural, one {# sheet} other {# sheets}}"
 msgstr "{open} ouverts, {closed} clos sur {count, plural, one {# feuille} other {# feuilles}}"
 
-#: apps/web/src/components/ColorMenu.tsx apps/web/src/components/ColumnsDialog.tsx apps/web/src/components/CountSymbolSelect.tsx apps/web/src/components/LineStyleSelect.tsx apps/web/src/components/PreferencesDialog.tsx apps/web/src/components/PropertiesPanel.tsx
+#: apps/web/src/components/ColorMenu.tsx apps/web/src/components/ColumnsDialog.tsx apps/web/src/components/CountSymbolSelect.tsx apps/web/src/components/LineStyleSelect.tsx apps/web/src/components/PreferencesDialog.tsx apps/web/src/components/PrintDialog.tsx apps/web/src/components/PropertiesPanel.tsx
 msgid "Custom"
 msgstr "Personnalisé"
 
@@ -6243,12 +6275,32 @@ msgid "✓ Formula is valid. Draw a markup to preview its result."
 msgstr "✓ La formule est valide. Tracez un marquage pour en voir le résultat."
 
 #: apps/web/src/components/CombineDialog.tsx
-msgid "Add PDFs or pictures to combine."
-msgstr "Ajoutez des PDF ou des images à combiner."
+msgid "Add Folder…"
+msgstr ""
+
+#: apps/web/src/components/CombineDialog.tsx
+msgid "Add PDFs, pictures, or drawings to combine."
+msgstr ""
+
+#: apps/web/src/components/CombineDialog.tsx apps/web/src/components/CompareDialog.tsx apps/web/src/components/PreferencesDialog.tsx apps/web/src/components/sessions/SessionDialogs.tsx
+msgid "Browse…"
+msgstr "Parcourir…"
 
 #: apps/web/src/components/CombineDialog.tsx
 msgid "Combine"
 msgstr "Combiner"
+
+#: apps/web/src/components/CombineDialog.tsx
+msgid "Create File"
+msgstr ""
+
+#: apps/web/src/components/CombineDialog.tsx
+msgid "Date modified (newest)"
+msgstr ""
+
+#: apps/web/src/components/CombineDialog.tsx
+msgid "Date modified (oldest)"
+msgstr ""
 
 #: apps/web/src/components/CombineDialog.tsx
 msgid "Documents to combine"
@@ -6259,8 +6311,64 @@ msgid "File name"
 msgstr "Nom du fichier"
 
 #: apps/web/src/components/CombineDialog.tsx
+msgid "File type"
+msgstr ""
+
+#: apps/web/src/components/CombineDialog.tsx
+msgid "Include subfolders when adding a folder"
+msgstr ""
+
+#: apps/web/src/components/CombineDialog.tsx
+msgid "Name (A–Z)"
+msgstr ""
+
+#: apps/web/src/components/CombineDialog.tsx
+msgid "Name (Z–A)"
+msgstr ""
+
+#: apps/web/src/components/CombineDialog.tsx
+msgid "One Output File"
+msgstr ""
+
+#: apps/web/src/components/CombineDialog.tsx
+msgid "One Output File Per Document"
+msgstr ""
+
+#: apps/web/src/components/CombineDialog.tsx apps/web/src/components/ExportDialog.tsx apps/web/src/components/Ribbon.tsx
+msgid "Output"
+msgstr "Sortie"
+
+#: apps/web/src/components/CombineDialog.tsx
+msgid "Output folder"
+msgstr ""
+
+#: apps/web/src/components/CombineDialog.tsx
 msgid "Pages are joined in this order into a new PDF. The originals are not changed."
 msgstr "Les pages sont réunies dans cet ordre en un nouveau PDF. Les originaux ne sont pas modifiés."
+
+#: apps/web/src/components/CombineDialog.tsx
+msgid "Pick Custom Folder"
+msgstr ""
+
+#: apps/web/src/components/CombineDialog.tsx
+msgid "Sort files"
+msgstr ""
+
+#: apps/web/src/components/CombineDialog.tsx
+msgid "Sort…"
+msgstr ""
+
+#: apps/web/src/components/CombineDialog.tsx
+msgid "Stapler Queue…"
+msgstr ""
+
+#: apps/web/src/components/CombineDialog.tsx
+msgid "Stapler Wizard"
+msgstr ""
+
+#: apps/web/src/components/CombineDialog.tsx
+msgid "Use source file folder"
+msgstr ""
 
 #: apps/web/src/components/CombineDialog.tsx apps/web/src/components/sessions/SessionDialogs.tsx
 msgid "from disk"
@@ -6405,10 +6513,6 @@ msgstr "Parcourir pour choisir la nouvelle révision"
 #: apps/web/src/components/CompareDialog.tsx
 msgid "Browse for old revision"
 msgstr "Parcourir pour choisir l’ancienne révision"
-
-#: apps/web/src/components/CompareDialog.tsx apps/web/src/components/PreferencesDialog.tsx apps/web/src/components/sessions/SessionDialogs.tsx
-msgid "Browse…"
-msgstr "Parcourir…"
 
 #: apps/web/src/components/CompareDialog.tsx
 msgid "Bulk: every sheet of one set against the same sheet in another"
@@ -7813,10 +7917,6 @@ msgstr "Aucun document dans la bibliothèque."
 #: apps/web/src/components/ExportDialog.tsx
 msgid "No files. Use Add to choose documents."
 msgstr "Aucun fichier. Utilisez Ajouter pour choisir des documents."
-
-#: apps/web/src/components/ExportDialog.tsx apps/web/src/components/Ribbon.tsx
-msgid "Output"
-msgstr "Sortie"
 
 #: apps/web/src/components/ExportDialog.tsx
 msgid "Page range for {name}"
@@ -10662,7 +10762,7 @@ msgstr "Précision"
 msgid "Precision:"
 msgstr "Précision :"
 
-#: apps/web/src/components/MeasurementsPanel.tsx apps/web/src/components/SetScaleDialog.tsx apps/web/src/model3d/DisplayPanel.tsx
+#: apps/web/src/components/MeasurementsPanel.tsx apps/web/src/components/PrintDialog.tsx apps/web/src/components/SetScaleDialog.tsx apps/web/src/model3d/DisplayPanel.tsx
 msgid "Preset"
 msgstr "Préréglage"
 
@@ -11270,7 +11370,7 @@ msgstr "Mes modèles"
 msgid "New PDF"
 msgstr "Nouveau PDF"
 
-#: apps/web/src/components/NewPdfDialog.tsx
+#: apps/web/src/components/NewPdfDialog.tsx apps/web/src/components/PrintDialog.tsx
 msgid "Orientation"
 msgstr "Orientation"
 
@@ -11366,11 +11466,11 @@ msgstr "Lancer l’OCR"
 msgid "Spanish"
 msgstr "Espagnol"
 
-#: apps/web/src/components/OcrDialog.tsx apps/web/src/components/PageToolsDialog.tsx apps/web/src/components/PrintDialog.tsx
+#: apps/web/src/components/OcrDialog.tsx apps/web/src/components/PageToolsDialog.tsx
 msgid "{input}All {pageCount} pages"
 msgstr "{input}Les {pageCount} pages"
 
-#: apps/web/src/components/OcrDialog.tsx apps/web/src/components/PageToolsDialog.tsx apps/web/src/components/PrintDialog.tsx
+#: apps/web/src/components/OcrDialog.tsx apps/web/src/components/PageToolsDialog.tsx
 msgid "{input}Current page ({page})"
 msgstr "{input}Page actuelle ({page})"
 
@@ -11378,7 +11478,7 @@ msgstr "{input}Page actuelle ({page})"
 msgid "{input}Pages without text ({count})"
 msgstr "{input}Pages sans texte ({count})"
 
-#: apps/web/src/components/OcrDialog.tsx apps/web/src/components/PageToolsDialog.tsx apps/web/src/components/PrintDialog.tsx
+#: apps/web/src/components/OcrDialog.tsx apps/web/src/components/PageToolsDialog.tsx
 msgid "{input}Pages{input2}"
 msgstr "{input}Pages{input2}"
 
@@ -11666,7 +11766,7 @@ msgstr "PDF{input}"
 msgid "Pages of the new PDF"
 msgstr "Pages du nouveau PDF"
 
-#: apps/web/src/components/PageToolsDialog.tsx apps/web/src/components/ReportsDialog.tsx
+#: apps/web/src/components/PageToolsDialog.tsx apps/web/src/components/PrintDialog.tsx apps/web/src/components/ReportsDialog.tsx
 msgid "Paper size"
 msgstr "Format du papier"
 
@@ -11771,12 +11871,24 @@ msgid "Finding the picture's colours…"
 msgstr "Recherche des couleurs de l’image…"
 
 #: apps/web/src/components/PictureColoursDialog.tsx
+msgid "New colour for the see-through parts"
+msgstr ""
+
+#: apps/web/src/components/PictureColoursDialog.tsx
+msgid "See-through"
+msgstr ""
+
+#: apps/web/src/components/PictureColoursDialog.tsx
 msgid "The picture has no colours to change."
 msgstr "L’image n’a aucune couleur à modifier."
 
 #: apps/web/src/components/PictureColoursDialog.tsx
 msgid "The picture with the new colours"
 msgstr "L’image avec les nouvelles couleurs"
+
+#: apps/web/src/components/PictureColoursDialog.tsx
+msgid "{input}Fill see-through parts"
+msgstr ""
 
 #: apps/web/src/components/PictureColoursDialog.tsx
 msgid "{input}See-through"
@@ -12484,7 +12596,7 @@ msgstr "Ouverts au cours des"
 msgid "Optimise Slow Drawings"
 msgstr "Optimiser les dessins lents"
 
-#: apps/web/src/components/PreferencesDialog.tsx apps/web/src/components/PrintDialog.tsx apps/web/src/components/sessions/SessionDialogs.tsx
+#: apps/web/src/components/PreferencesDialog.tsx apps/web/src/components/sessions/SessionDialogs.tsx
 msgid "Options"
 msgstr "Options"
 
@@ -12783,6 +12895,10 @@ msgstr "Afficher la barre de menus"
 #: apps/web/src/components/PreferencesDialog.tsx
 msgid "Show Orbit Pivot Marker"
 msgstr "Afficher le repère de pivot d’orbite"
+
+#: apps/web/src/components/PreferencesDialog.tsx
+msgid "Show Pickbox Cursor"
+msgstr ""
 
 #: apps/web/src/components/PreferencesDialog.tsx
 msgid "Show Rulers"
@@ -13169,32 +13285,168 @@ msgid "{span} Saved with your preferences; not used by RedColumn yet."
 msgstr "{span} Enregistré avec vos préférences ; RedColumn ne l’utilise pas encore."
 
 #: apps/web/src/components/PrintDialog.tsx
+msgid "Across, then down"
+msgstr ""
+
+#: apps/web/src/components/PrintDialog.tsx
+msgid "All {pageCount} pages"
+msgstr ""
+
+#: apps/web/src/components/PrintDialog.tsx
+msgid "Arrangement"
+msgstr ""
+
+#: apps/web/src/components/PrintDialog.tsx
+msgid "Automatic"
+msgstr ""
+
+#: apps/web/src/components/PrintDialog.tsx
+msgid "Choose Select window, then drag a box on the page."
+msgstr ""
+
+#: apps/web/src/components/PrintDialog.tsx
+msgid "Choose the printer and number of copies in the print dialog that opens next."
+msgstr ""
+
+#: apps/web/src/components/PrintDialog.tsx
+msgid "Content"
+msgstr ""
+
+#: apps/web/src/components/PrintDialog.tsx
+msgid "Current page ({page})"
+msgstr ""
+
+#: apps/web/src/components/PrintDialog.tsx
+msgid "Current view"
+msgstr ""
+
+#: apps/web/src/components/PrintDialog.tsx
+msgid "Custom scale"
+msgstr ""
+
+#: apps/web/src/components/PrintDialog.tsx
+msgid "Delete preset"
+msgstr ""
+
+#: apps/web/src/components/PrintDialog.tsx
+msgid "Dim markups the Markups list's filter leaves out"
+msgstr ""
+
+#: apps/web/src/components/PrintDialog.tsx
+msgid "Dim page content"
+msgstr ""
+
+#: apps/web/src/components/PrintDialog.tsx
+msgid "Down, then across"
+msgstr ""
+
+#: apps/web/src/components/PrintDialog.tsx
 msgid "Enter pages between 1 and {pageCount}, e.g. 1-3, 5."
 msgstr "Saisissez des pages comprises entre 1 et {pageCount}, par ex. 1-3, 5."
 
 #: apps/web/src/components/PrintDialog.tsx
-msgid "Paper size, copies, scaling and orientation are set in the print dialog that opens next."
-msgstr "Le format du papier, les copies, la mise à l’échelle et l’orientation se règlent dans la boîte de dialogue d’impression qui s’ouvre ensuite."
+msgid "Fit to paper"
+msgstr ""
+
+#: apps/web/src/components/PrintDialog.tsx
+msgid "Landscape"
+msgstr ""
+
+#: apps/web/src/components/PrintDialog.tsx
+msgid "Multiple pages per sheet"
+msgstr ""
+
+#: apps/web/src/components/PrintDialog.tsx
+msgid "Next sheet"
+msgstr ""
+
+#: apps/web/src/components/PrintDialog.tsx
+msgid "Page scaling"
+msgstr ""
+
+#: apps/web/src/components/PrintDialog.tsx
+msgid "Pages per sheet"
+msgstr ""
+
+#: apps/web/src/components/PrintDialog.tsx
+msgid "Portrait"
+msgstr ""
 
 #: apps/web/src/components/PrintDialog.tsx
 msgid "Preparing…"
 msgstr "Préparation…"
 
 #: apps/web/src/components/PrintDialog.tsx
-msgid "Tile large pages onto"
-msgstr "Répartir les grandes pages sur du"
+msgid "Preset name"
+msgstr ""
 
 #: apps/web/src/components/PrintDialog.tsx
-msgid "paper"
-msgstr "papier"
+msgid "Previous sheet"
+msgstr ""
 
 #: apps/web/src/components/PrintDialog.tsx
-msgid "{input}Dim markups the Markups list's filter leaves out"
-msgstr "{input}Atténuer les marquages que le filtre de la liste des marquages exclut"
+msgid "Print in greyscale"
+msgstr ""
 
 #: apps/web/src/components/PrintDialog.tsx
-msgid "{input}Reverse order"
-msgstr "{input}Ordre inverse"
+msgid "Printer"
+msgstr ""
+
+#: apps/web/src/components/PrintDialog.tsx
+msgid "Properties…"
+msgstr ""
+
+#: apps/web/src/components/PrintDialog.tsx
+msgid "Reverse order"
+msgstr ""
+
+#: apps/web/src/components/PrintDialog.tsx apps/web/src/components/PropertiesPanel.tsx
+msgid "Rotation"
+msgstr "Rotation"
+
+#: apps/web/src/components/PrintDialog.tsx
+msgid "Save as preset…"
+msgstr ""
+
+#: apps/web/src/components/PrintDialog.tsx
+msgid "Scale (%)"
+msgstr ""
+
+#: apps/web/src/components/PrintDialog.tsx
+msgid "Scaling"
+msgstr ""
+
+#: apps/web/src/components/PrintDialog.tsx
+msgid "Select window"
+msgstr ""
+
+#: apps/web/src/components/PrintDialog.tsx
+msgid "Selected window"
+msgstr ""
+
+#: apps/web/src/components/PrintDialog.tsx
+msgid "Sheet {sheet} of {count}"
+msgstr ""
+
+#: apps/web/src/components/PrintDialog.tsx
+msgid "Tile large pages"
+msgstr ""
+
+#: apps/web/src/components/PrintDialog.tsx
+msgid "{columns} across × {rows} down"
+msgstr ""
+
+#: apps/web/src/components/PrintDialog.tsx
+msgid "{degrees}°"
+msgstr ""
+
+#: apps/web/src/components/PrintPreview.tsx
+msgid "Nothing to preview."
+msgstr ""
+
+#: apps/web/src/components/PrintPreview.tsx
+msgid "Print preview"
+msgstr ""
 
 #: apps/web/src/components/ProcessDialog.tsx
 msgid "Burns {markupCount, plural, one {# markup} other {# markups}} into the page content, so every reader shows them and they can no longer be edited. Links and form fields stay interactive."
@@ -14308,7 +14560,7 @@ msgstr "Arcs"
 msgid "Background"
 msgstr "Arrière-plan"
 
-#: apps/web/src/components/PropertiesPanel.tsx
+#: apps/web/src/components/PropertiesPanel.tsx apps/web/src/components/ToolBar.tsx
 msgid "Blend mode"
 msgstr "Mode de fusion"
 
@@ -14484,7 +14736,7 @@ msgstr "Arêtier"
 msgid "How far the text sits along the dimension line from its middle (drag the text's yellow knob); past an end the line runs out to it"
 msgstr "La distance du texte le long de la ligne de cote à partir de son milieu (faites glisser la poignée jaune du texte) ; au-delà d’une extrémité, la ligne se prolonge jusqu’à lui"
 
-#: apps/web/src/components/PropertiesPanel.tsx
+#: apps/web/src/components/PropertiesPanel.tsx apps/web/src/components/ToolBar.tsx
 msgid "How the markup mixes with what is underneath it"
 msgstr "Comment le marquage se mélange à ce qui se trouve dessous"
 
@@ -14512,7 +14764,7 @@ msgstr "Niveau à la fin, en mètres"
 msgid "Level at the start, in meters"
 msgstr "Niveau au début, en mètres"
 
-#: apps/web/src/components/PropertiesPanel.tsx apps/web/src/components/ToolBar.tsx
+#: apps/web/src/components/PropertiesPanel.tsx apps/web/src/components/ToolBar.tsx apps/web/src/markup/MarkupTools.ts
 msgid "Line"
 msgstr "Ligne"
 
@@ -14627,10 +14879,6 @@ msgstr "Hauteur"
 #: apps/web/src/components/PropertiesPanel.tsx apps/web/src/components/Ribbon.tsx
 msgid "Rise:Run"
 msgstr "Hauteur:Longueur"
-
-#: apps/web/src/components/PropertiesPanel.tsx
-msgid "Rotation"
-msgstr "Rotation"
 
 #: apps/web/src/components/PropertiesPanel.tsx
 msgid "Row {row}, column {column}: font settings below apply to just these cells."
@@ -17465,6 +17713,14 @@ msgid "{value}{count, plural, one {# viewport} other {# viewports}}"
 msgstr "{value}{count, plural, one {# fenêtre de vue} other {# fenêtres de vue}}"
 
 #: apps/web/src/components/SheetSyncDialog.tsx
+msgid "Add to this document"
+msgstr ""
+
+#: apps/web/src/components/SheetSyncDialog.tsx
+msgid "Add {label} to this document"
+msgstr ""
+
+#: apps/web/src/components/SheetSyncDialog.tsx
 msgid "An earlier reply was rewritten in Excel"
 msgstr "Une réponse antérieure a été réécrite dans Excel"
 
@@ -17481,8 +17737,16 @@ msgid "Choose Workbook…"
 msgstr "Choisir le classeur…"
 
 #: apps/web/src/components/SheetSyncDialog.tsx
+msgid "Columns of your own."
+msgstr ""
+
+#: apps/web/src/components/SheetSyncDialog.tsx
 msgid "Edits you make on the Markups sheet are replaced by the next update, so put your own formulas in another sheet: other sheets are kept."
 msgstr "Les modifications que vous faites dans la feuille Marquages sont remplacées à la prochaine mise à jour ; placez donc vos propres formules dans une autre feuille : les autres feuilles sont conservées."
+
+#: apps/web/src/components/SheetSyncDialog.tsx
+msgid "Excel has a column {label} that this document does not."
+msgstr ""
 
 #: apps/web/src/components/SheetSyncDialog.tsx
 msgid "Excel has a value this column does not take"
@@ -17499,6 +17763,14 @@ msgstr "Inclure la feuille Quantités"
 #: apps/web/src/components/SheetSyncDialog.tsx
 msgid "It keeps the Markups list in an Excel workbook on your computer, updated as markups are added, edited or removed, even while the workbook is open in Excel."
 msgstr "Elle conserve la liste des marquages dans un classeur Excel sur votre ordinateur, mis à jour quand des marquages sont ajoutés, modifiés ou supprimés, même si le classeur est ouvert dans Excel."
+
+#: apps/web/src/components/SheetSyncDialog.tsx
+msgid "Keep in Excel only"
+msgstr ""
+
+#: apps/web/src/components/SheetSyncDialog.tsx
+msgid "Keep {label} in Excel only"
+msgstr ""
 
 #: apps/web/src/components/SheetSyncDialog.tsx
 msgid "Make it two-way"
@@ -17521,6 +17793,14 @@ msgid "Stop syncing"
 msgstr "Arrêter la synchronisation"
 
 #: apps/web/src/components/SheetSyncDialog.tsx
+msgid "Stop taking it"
+msgstr ""
+
+#: apps/web/src/components/SheetSyncDialog.tsx
+msgid "Stop taking {label} from Excel"
+msgstr ""
+
+#: apps/web/src/components/SheetSyncDialog.tsx
 msgid "Sync Markups to Excel"
 msgstr "Synchroniser les marquages avec Excel"
 
@@ -17541,8 +17821,8 @@ msgid "Sync to Excel works in the redcolumn desktop app on Windows, with Excel i
 msgstr "La synchronisation avec Excel fonctionne dans l’application de bureau redcolumn sous Windows, avec Excel installé sur le même ordinateur."
 
 #: apps/web/src/components/SheetSyncDialog.tsx
-msgid "The Markups list for {document} ({rows, plural, one {# row} other {# rows}}, every markup, with the columns chosen for this workbook) is kept in {workbook} on this computer. It updates a moment after each change while this document is open."
-msgstr "La liste des marquages de {document} ({rows, plural, one {# ligne} other {# lignes}}, tous les marquages, avec les colonnes choisies pour ce classeur) est conservée dans {workbook} sur cet ordinateur. Elle se met à jour un instant après chaque modification tant que ce document est ouvert."
+msgid "The Markups list for {document} ({rows, plural, one {# row} other {# rows}}, every markup, with the columns the list shows) is kept in {workbook} on this computer. It updates a moment after each change while this document is open."
+msgstr ""
 
 #: apps/web/src/components/SheetSyncDialog.tsx
 msgid "The Markups list for {document} ({rows, plural, one {# row} other {# rows}}, with the columns and filters it shows now) is kept in {workbook} on this computer. It updates a moment after each change while this document is open."
@@ -17557,8 +17837,8 @@ msgid "The Quantities sheet is the Quantity Summary by Item: net, waste, order q
 msgstr "La feuille Quantités est le récapitulatif des quantités par article : net, pertes, quantité à commander et coût de chaque mesure ayant un ouvrage. Elle se met à jour avec les marquages, même si le classeur est ouvert."
 
 #: apps/web/src/components/SheetSyncDialog.tsx
-msgid "The sheet keeps the columns it was made with, whatever the list shows."
-msgstr "La feuille conserve les colonnes avec lesquelles elle a été créée, quoi qu’affiche la liste."
+msgid "The sheet has the columns the Markups list shows. Show, hide or add a column there, or change a column’s choices, and the sheet follows at the next update."
+msgstr ""
 
 #: apps/web/src/components/SheetSyncDialog.tsx
 msgid "The workbook can stay open in Excel."
@@ -17589,10 +17869,6 @@ msgid "Use Excel's value for ID {itemNo} {label}"
 msgstr "Utiliser la valeur d’Excel pour l’ID {itemNo} {label}"
 
 #: apps/web/src/components/SheetSyncDialog.tsx
-msgid "Use the list's columns as they are now"
-msgstr "Utiliser les colonnes de la liste telles qu’elles sont maintenant"
-
-#: apps/web/src/components/SheetSyncDialog.tsx
 msgid "Use this document's"
 msgstr "Utiliser celui de ce document"
 
@@ -17617,8 +17893,12 @@ msgid "You choose the folder and file name next. The workbook updates even while
 msgstr "Vous choisissez ensuite le dossier et le nom du fichier. Le classeur se met à jour même s’il est ouvert dans Excel."
 
 #: apps/web/src/components/SheetSyncDialog.tsx
-msgid "{b} Type in Excel to change Status, Checkmark, Comments, Subject, Label, Layer and your own columns, or to answer in the New reply column: the change is applied here within about 15 seconds. Other columns are written from here and typing in them is replaced. Rows keep the order they have in Excel. Deleting a row in Excel does not delete its markup: the row comes back."
-msgstr "{b} Saisissez dans Excel pour modifier Statut, Coche, Commentaires, Objet, Libellé, Calque et vos propres colonnes, ou pour répondre dans la colonne Nouvelle réponse : la modification est appliquée ici en 15 secondes environ. Les autres colonnes sont écrites depuis ici et ce que vous y saisissez est remplacé. Les lignes gardent l’ordre qu’elles ont dans Excel. Supprimer une ligne dans Excel ne supprime pas son marquage : la ligne revient."
+msgid "{b} Add them to the right of the table. What you type there, formulas included, is kept and stays beside its markup, and a new markup’s row takes the formulas of the row above."
+msgstr ""
+
+#: apps/web/src/components/SheetSyncDialog.tsx
+msgid "{b} Type in Excel under a green heading (Status, Checkmark, Comments, Subject, Label, Layer, your custom columns) or answer in the New reply column: the change is applied here within about 15 seconds. Grey cells come from here: Excel refuses typing in them and says why. Rows keep the order they have in Excel. Deleting a row in Excel does not delete its markup: the row comes back."
+msgstr ""
 
 #: apps/web/src/components/SheetSyncDialog.tsx
 msgid "{b} Updates go straight into it and Excel saves it. While you are typing in a cell, Excel holds the update until you finish."
@@ -17635,6 +17915,10 @@ msgstr "{count, plural, one {Elle est laissée telle quelle} other {Elles sont l
 #: apps/web/src/components/SheetSyncDialog.tsx
 msgid "{input} Include a Quantities sheet"
 msgstr "{input} Inclure une feuille Quantités"
+
+#: apps/web/src/components/SheetSyncDialog.tsx
+msgid "{label} comes from Excel: its values replace this document’s at each sync, so change them there."
+msgstr ""
 
 #: apps/web/src/components/ShortcutsDialog.tsx
 msgid "A shortcuts file exported here, or Revu's KeyboardShortcuts.xml"
@@ -18193,6 +18477,10 @@ msgid "'{'{label}'}' is filled in by itself when the stamp is placed. Give this 
 msgstr "'{'{label}'}' est renseigné automatiquement lorsque le tampon est placé. Donnez un autre nom à ce champ."
 
 #: apps/web/src/components/StampsDialog.tsx
+msgid "A PDF that Bluebeam® Revu® (Import Stamp) and Adobe® Acrobat® (Custom Stamps) can use. Tick boxes become a list to pick from there, and what ticking a box changes is kept only when RedColumn imports it."
+msgstr ""
+
+#: apps/web/src/components/StampsDialog.tsx
 msgid "Add Box"
 msgstr "Ajouter une case"
 
@@ -18203,6 +18491,10 @@ msgstr "Ajouter un champ de texte"
 #: apps/web/src/components/StampsDialog.tsx
 msgid "Add Tick Boxes"
 msgstr "Ajouter des cases à cocher"
+
+#: apps/web/src/components/StampsDialog.tsx
+msgid "All My Stamps as a Library File…"
+msgstr ""
 
 #: apps/web/src/components/StampsDialog.tsx
 msgid "Another field is called {label}. Give this field another name."
@@ -18240,6 +18532,14 @@ msgstr "Les tampons intégrés ne peuvent pas être supprimés"
 msgid "Delete the stamp \"{name}\"?"
 msgstr "Supprimer le tampon « {name} » ?"
 
+#: apps/web/src/components/StampsDialog.tsx
+msgid "Every stamp you made or imported, in one file to import into RedColumn on another computer"
+msgstr ""
+
+#: apps/web/src/components/StampsDialog.tsx
+msgid "Export ▾"
+msgstr ""
+
 #: apps/web/src/components/StampsDialog.tsx apps/web/src/components/standardsWizard/StandardsWizard.tsx
 msgid "Field name"
 msgstr "Nom du champ"
@@ -18253,8 +18553,8 @@ msgid "Fields"
 msgstr "Champs"
 
 #: apps/web/src/components/StampsDialog.tsx
-msgid "Import stamps from Bluebeam® Revu® (the PDFs in its Stamps folder), or pictures (PNG, JPEG, GIF, BMP, WebP)"
-msgstr "Importer des tampons depuis Bluebeam® Revu® (les PDF de son dossier Stamps), ou des images (PNG, JPEG, GIF, BMP, WebP)"
+msgid "Import stamps from Bluebeam® Revu® (the PDFs in its Stamps folder), stamp PDFs and library files exported from RedColumn, or pictures (PNG, JPEG, GIF, BMP, WebP)"
+msgstr ""
 
 #: apps/web/src/components/StampsDialog.tsx
 msgid "Imported {count, plural, one {# stamp} other {# stamps}}"
@@ -18377,6 +18677,14 @@ msgid "The first line is the headline. Fields such as '{'Date'}' are filled in w
 msgstr "La première ligne est le titre. Les champs tels que '{'Date'}' sont renseignés lorsque le tampon est placé. Les cases à cocher et les champs de texte sont renseignés lorsque vous placez le tampon, et peuvent être modifiés ensuite en double-cliquant dessus."
 
 #: apps/web/src/components/StampsDialog.tsx
+msgid "The stamp could not be exported: {reason}"
+msgstr ""
+
+#: apps/web/src/components/StampsDialog.tsx
+msgid "This Stamp as PDF (Bluebeam Revu, Adobe Acrobat)…"
+msgstr ""
+
+#: apps/web/src/components/StampsDialog.tsx
 msgid "This stamp is a picture with text on it. Drag each text in the preview to place it. Fields such as '{'Date'}' are filled in when it is placed; a field shows where a text names it, such as '{'Checked by'}'. Fields are filled in when you place the stamp, and can be changed later by double-clicking it."
 msgstr "Ce tampon est une image avec du texte. Faites glisser chaque texte dans l’aperçu pour le placer. Les champs tels que '{'Date'}' sont renseignés lors du placement ; un champ s’affiche là où un texte le nomme, comme '{'Checked by'}'. Les champs sont renseignés lorsque vous placez le tampon, et peuvent être modifiés ensuite en double-cliquant dessus."
 
@@ -18413,6 +18721,10 @@ msgid "Wording"
 msgstr "Texte"
 
 #: apps/web/src/components/StampsDialog.tsx
+msgid "You have no stamps of your own to export"
+msgstr ""
+
+#: apps/web/src/components/StampsDialog.tsx
 msgid "clears {field}"
 msgstr "efface {field}"
 
@@ -18427,6 +18739,50 @@ msgstr "Choix de {label}"
 #: apps/web/src/components/StampsDialog.tsx
 msgid "{text} (drag to move)"
 msgstr "{text} (faites glisser pour déplacer)"
+
+#: apps/web/src/components/StaplerDialog.tsx
+msgid "Add File…"
+msgstr ""
+
+#: apps/web/src/components/StaplerDialog.tsx
+msgid "Add files to create PDF conversion or combine jobs."
+msgstr ""
+
+#: apps/web/src/components/StaplerDialog.tsx
+msgid "Combine Wizard…"
+msgstr ""
+
+#: apps/web/src/components/StaplerDialog.tsx
+msgid "Convert or combine queued source files into PDFs and open them in redcolumn."
+msgstr ""
+
+#: apps/web/src/components/StaplerDialog.tsx
+msgid "Delete File"
+msgstr ""
+
+#: apps/web/src/components/StaplerDialog.tsx
+msgid "Open in tab"
+msgstr ""
+
+#: apps/web/src/components/StaplerDialog.tsx
+msgid "Output Folder…"
+msgstr ""
+
+#: apps/web/src/components/StaplerDialog.tsx
+msgid "Source folder"
+msgstr ""
+
+#: apps/web/src/components/StaplerDialog.tsx
+msgid "Staple"
+msgstr ""
+
+#: apps/web/src/components/StaplerDialog.tsx
+msgid "Stapler"
+msgstr ""
+
+#: apps/web/src/components/StaplerDialog.tsx
+msgid "Stapler jobs"
+msgstr ""
 
 #: apps/web/src/components/StartScreen.tsx
 msgid "Blank, title block or template · Ctrl+N"
@@ -19424,6 +19780,10 @@ msgstr "Taille des bulles"
 msgid "Bubbles"
 msgstr "Bulles"
 
+#: apps/web/src/components/ToolBar.tsx apps/web/src/markup/MarkupTools.ts
+msgid "Chain"
+msgstr ""
+
 #: apps/web/src/components/ToolBar.tsx
 msgid "Circles & Angles"
 msgstr "Cercles et angles"
@@ -19445,8 +19805,16 @@ msgid "Counts"
 msgstr "Comptages"
 
 #: apps/web/src/components/ToolBar.tsx
+msgid "Create as"
+msgstr ""
+
+#: apps/web/src/components/ToolBar.tsx
 msgid "Delete (Del)"
 msgstr "Supprimer (Suppr)"
+
+#: apps/web/src/components/ToolBar.tsx
+msgid "Drag to move this toolbar: drop it in the top toolbar or on the left or right edge"
+msgstr ""
 
 #: apps/web/src/components/ToolBar.tsx
 msgid "Fill as"
@@ -19504,6 +19872,10 @@ msgstr "Longueurs"
 msgid "Line color: the outline of the shape, or the line itself"
 msgstr "Couleur de ligne : le contour de la forme, ou la ligne elle-même"
 
+#: apps/web/src/components/ToolBar.tsx apps/web/src/markup/MarkupTools.ts
+msgid "Loop"
+msgstr ""
+
 #: apps/web/src/components/ToolBar.tsx
 msgid "Marker shape or custom symbol"
 msgstr "Forme du marqueur ou symbole personnalisé"
@@ -19537,7 +19909,15 @@ msgid "Open arrow"
 msgstr "Flèche ouverte"
 
 #: apps/web/src/components/ToolBar.tsx
+msgid "Pick Line"
+msgstr ""
+
+#: apps/web/src/components/ToolBar.tsx
 msgid "Polylength"
+msgstr ""
+
+#: apps/web/src/components/ToolBar.tsx
+msgid "Press Tab while hovering a line to cycle between single line, connected chain, and closed loop"
 msgstr ""
 
 #: apps/web/src/components/ToolBar.tsx
@@ -19607,6 +19987,10 @@ msgstr "Annuler (Ctrl+Z)"
 #: apps/web/src/components/ToolBar.tsx
 msgid "Vertical alignment"
 msgstr "Alignement vertical"
+
+#: apps/web/src/components/ToolBar.tsx
+msgid "What Pick Line creates when you click a vector line"
+msgstr ""
 
 #: apps/web/src/components/ToolBar.tsx
 msgid "What Smart Fill makes from the region it finds"
@@ -19745,6 +20129,10 @@ msgstr "faites glisser sur ce qu’il faut supprimer ; Outils › Caviardage �
 msgctxt "hatch pattern size"
 msgid "Scale"
 msgstr "Échelle"
+
+#: apps/web/src/components/ToolBar.tsx
+msgid "hover a PDF vector line and click to trace it; press Tab to switch between line, chain, and closed loop"
+msgstr ""
 
 #: apps/web/src/components/ToolBar.tsx
 msgid "opens the stamps; pick one, then click or drag to place it"
@@ -21791,8 +22179,20 @@ msgid "You are signed in with a different email address than this invitation."
 msgstr ""
 
 #: apps/web/src/desktop/mainStrings.ts
+msgid "Add Files"
+msgstr ""
+
+#: apps/web/src/desktop/mainStrings.ts
+msgid "Add Files from Folder"
+msgstr ""
+
+#: apps/web/src/desktop/mainStrings.ts
 msgid "Choose a shared folder for the Live Session"
 msgstr "Choisir un dossier partagé pour la session en direct"
+
+#: apps/web/src/desktop/mainStrings.ts
+msgid "Choose output folder"
+msgstr ""
 
 #: apps/web/src/desktop/mainStrings.ts
 msgid "Choose the card’s PKCS#11 driver"
@@ -21833,6 +22233,10 @@ msgstr "Ouvrir un dossier de projet"
 #: apps/web/src/desktop/mainStrings.ts apps/web/src/storage/diskHandles.ts
 msgid "PDF and pictures"
 msgstr "PDF et images"
+
+#: apps/web/src/desktop/mainStrings.ts
+msgid "PDF, pictures and drawings"
+msgstr ""
 
 #: apps/web/src/desktop/mainStrings.ts
 msgid "PDF, pictures, drawings and models"
@@ -22178,6 +22582,66 @@ msgstr "Saisissez le code PIN de la carte"
 msgid "This Digital ID is on a smart card or USB token, which only the desktop app can use"
 msgstr "Cet identifiant numérique est sur une carte à puce ou un jeton USB, que seule l’application de bureau peut utiliser"
 
+#: apps/web/src/documents/tiffOpen.ts
+msgid "Convert · {name}"
+msgstr ""
+
+#: apps/web/src/documents/tiffOpen.ts
+msgid "Converting the scan…"
+msgstr ""
+
+#: apps/web/src/documents/tiffOpen.ts
+msgid "TIFF scan"
+msgstr ""
+
+#: apps/web/src/documents/tiffOpen.ts
+msgid "The converter stopped."
+msgstr ""
+
+#: apps/web/src/documents/tiffOpen.ts
+msgid "{name} could not be opened as a TIFF: {value}"
+msgstr ""
+
+#: apps/web/src/documents/tiffOpen.ts
+msgid "{name} has a mix of colour channels redcolumn cannot open."
+msgstr ""
+
+#: apps/web/src/documents/tiffOpen.ts
+msgid "{name} is a BigTIFF file, which redcolumn cannot open."
+msgstr ""
+
+#: apps/web/src/documents/tiffOpen.ts
+msgid "{name} is damaged, or is not a TIFF file."
+msgstr ""
+
+#: apps/web/src/documents/tiffOpen.ts
+msgid "{name} is too large to open."
+msgstr ""
+
+#: apps/web/src/documents/tiffOpen.ts
+msgid "{name} stores its colours in separate planes, which redcolumn cannot open."
+msgstr ""
+
+#: apps/web/src/documents/tiffOpen.ts
+msgid "{name} uses a TIFF bit depth redcolumn cannot open. Black and white, greyscale and 8-bit colour scans open."
+msgstr ""
+
+#: apps/web/src/documents/tiffOpen.ts
+msgid "{name} uses a TIFF colour mode redcolumn cannot open (such as CMYK)."
+msgstr ""
+
+#: apps/web/src/documents/tiffOpen.ts
+msgid "{name} uses a TIFF compression redcolumn cannot open (such as JPEG)."
+msgstr ""
+
+#: apps/web/src/documents/tiffOpen.ts
+msgid "{name} uses a TIFF predictor redcolumn cannot open."
+msgstr ""
+
+#: apps/web/src/documents/tiffOpen.ts
+msgid "{name} uses an uncompressed mode of fax compression, which redcolumn cannot open."
+msgstr ""
+
 #: apps/web/src/documents/zip.ts
 msgid "That archive is damaged."
 msgstr ""
@@ -22295,8 +22759,8 @@ msgid "Drag a box; it lists the markups on the page."
 msgstr "Faites glisser un cadre ; il liste les marquages de la page."
 
 #: apps/web/src/help/toolPreviews.ts
-msgid "Drag a cloud, then type the note that comes with it."
-msgstr "Tracez un nuage, puis saisissez la note qui l’accompagne."
+msgid "Drag a cloud, click where its note goes, then type."
+msgstr ""
 
 #: apps/web/src/help/toolPreviews.ts
 msgid "Drag across the words, then type what replaces them."
@@ -22417,6 +22881,10 @@ msgstr "Place la sélection au-dessus de tout le reste."
 #: apps/web/src/help/toolPreviews.ts
 msgid "Puts the selection under everything else."
 msgstr "Place la sélection sous tout le reste."
+
+#: apps/web/src/help/toolPreviews.ts
+msgid "Rest on a printed line and click; press Tab for the whole chain or loop."
+msgstr ""
 
 #: apps/web/src/help/toolPreviews.ts
 msgid "Runs a line, arrow or polyline the other way."
@@ -22962,6 +23430,11 @@ msgstr "Stylo"
 
 #: apps/web/src/i18n/names.ts
 msgctxt "tool"
+msgid "Pick Line"
+msgstr ""
+
+#: apps/web/src/i18n/names.ts
+msgctxt "tool"
 msgid "Polar Array"
 msgstr "Matrice polaire"
 
@@ -22979,6 +23452,11 @@ msgstr "Nuage polygonal"
 msgctxt "tool"
 msgid "Polyline"
 msgstr "Polyligne"
+
+#: apps/web/src/i18n/names.ts
+msgctxt "tool"
+msgid "Print Window"
+msgstr ""
 
 #: apps/web/src/i18n/names.ts
 msgctxt "tool"
@@ -23205,8 +23683,20 @@ msgid "No enclosed area there: click inside a closed outline, or draw a line to 
 msgstr "Aucune zone fermée à cet endroit : cliquez à l’intérieur d’un contour fermé, ou tracez une ligne pour fermer l’ouverture."
 
 #: apps/web/src/markup/MarkupTools.ts
+msgid "No vector line found there."
+msgstr ""
+
+#: apps/web/src/markup/MarkupTools.ts
 msgid "Perpendicular"
 msgstr "Perpendiculaire"
+
+#: apps/web/src/markup/MarkupTools.ts
+msgid "Pick Line is not ready on this page."
+msgstr ""
+
+#: apps/web/src/markup/MarkupTools.ts
+msgid "Press Tab to select a closed loop for an area measurement."
+msgstr ""
 
 #: apps/web/src/markup/MarkupTools.ts
 msgid "Quadrant"
@@ -23231,6 +23721,18 @@ msgstr "Les marquages ont changé pendant la symétrie ; recommencez la symétr
 #: apps/web/src/markup/MarkupTools.ts
 msgid "This drawing is read-only."
 msgstr "Ce dessin est en lecture seule."
+
+#: apps/web/src/markup/MarkupTools.ts
+msgid "{kind} ({value})"
+msgstr ""
+
+#: apps/web/src/markup/MarkupTools.ts
+msgid "{kind} ({value}) · Tab: {next}"
+msgstr ""
+
+#: apps/web/src/markup/MarkupTools.ts
+msgid "{kind} · Tab: {next}"
+msgstr ""
 
 #: apps/web/src/markup/cadTools.ts
 msgid "Click a corner of the crossing window"
@@ -23495,6 +23997,66 @@ msgstr "Impossible de lire {name} comme une image."
 #: apps/web/src/markup/pickImage.ts
 msgid "{name} is {value} MB; attachments can be up to 25 MB."
 msgstr "{name} fait {value} Mo ; les pièces jointes peuvent atteindre 25 Mo."
+
+#: apps/web/src/markup/toolHints.ts
+msgid "Click markups to give them the copied look · Esc to stop"
+msgstr ""
+
+#: apps/web/src/markup/toolHints.ts
+msgid "Click the two ends of a known length, then type its real size · Esc cancels"
+msgstr ""
+
+#: apps/web/src/markup/toolHints.ts
+msgid "Click to place each of the {count} points · Hold Shift to constrain the angle · Backspace removes the last point · Esc cancels"
+msgstr ""
+
+#: apps/web/src/markup/toolHints.ts
+msgid "Click to place each point · Enter, Space or double-click to finish · Backspace removes the last point · Hold Shift to constrain the angle · Hold Alt to ignore snapping · Esc cancels"
+msgstr ""
+
+#: apps/web/src/markup/toolHints.ts
+msgid "Click to place it"
+msgstr ""
+
+#: apps/web/src/markup/toolHints.ts
+msgid "Drag a box around the title-block text to read page labels from · Esc cancels"
+msgstr ""
+
+#: apps/web/src/markup/toolHints.ts
+msgid "Drag a box over the area · Esc cancels"
+msgstr ""
+
+#: apps/web/src/markup/toolHints.ts
+msgid "Drag a box to zoom to it"
+msgstr ""
+
+#: apps/web/src/markup/toolHints.ts
+msgid "Drag a box, or click corners to outline a polygon (Enter or double-click to finish) · Esc cancels"
+msgstr ""
+
+#: apps/web/src/markup/toolHints.ts
+msgid "Drag a loop around markups to select them · Hold Shift to add to the selection"
+msgstr ""
+
+#: apps/web/src/markup/toolHints.ts
+msgid "Drag across text to mark it"
+msgstr ""
+
+#: apps/web/src/markup/toolHints.ts
+msgid "Drag over markups to erase them"
+msgstr ""
+
+#: apps/web/src/markup/toolHints.ts
+msgid "Drag to draw freehand · Esc cancels"
+msgstr ""
+
+#: apps/web/src/markup/toolHints.ts
+msgid "Drag to draw · Hold Shift to constrain the angle · Hold Alt to ignore snapping · Esc cancels"
+msgstr ""
+
+#: apps/web/src/markup/toolHints.ts
+msgid "Drag to pan the view"
+msgstr ""
 
 #: apps/web/src/model3d/DisplayPanel.tsx
 msgid "Ambient light"
@@ -25526,6 +26088,14 @@ msgstr "Les feuilles {what} sont intitulées {words}."
 #: apps/web/src/sheetsync/useSheetSync.ts
 msgid "Could not create the workbook."
 msgstr "Impossible de créer le classeur."
+
+#: apps/web/src/stamps/imageStamps.ts
+msgid "The stamps were not saved: the browser has no room left for stamps. Delete some stamps and try again."
+msgstr ""
+
+#: apps/web/src/stamps/imageStamps.ts
+msgid "{file}: the stamp “{name}” could not be read"
+msgstr ""
 
 #: apps/web/src/storage/diskHandles.ts
 msgid "{name} could not be written."
