@@ -102,10 +102,14 @@ jobs:
             if (build > 99999) throw new Error(`build ${build} of ${pkg.version} would overflow into the next patch`);
             pkg.version = `${major}.${minor}.${patch * 100000 + build}`;
             fs.writeFileSync(file, JSON.stringify(pkg, null, 2) + "\n");
-            console.log(pkg.version);
+            // Shown to people (release title, What is new): the build padded to five digits, so
+            // 0.2.1 reads 0.2.000001. Versions themselves cannot start a part with 0.
+            console.log(pkg.version, `${major}.${minor}.${patch}${String(build).padStart(5, "0")}`);
           ')
-          echo "redcolumn custom $version"
+          read -r version display <<< "$version"
+          echo "redcolumn custom $display (version $version)"
           echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "display=$display" >> "$GITHUB_OUTPUT"
 
       # Every change this build makes to the main project, whatever earlier releases held: each
       # change/<issue>-* branch that has commits of its own beyond master, all of them in this build,
@@ -116,7 +120,8 @@ jobs:
         if: steps.check.outputs.skip != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ steps.version.outputs.version }}
+          # The What's new card shows it as it is: the padded form.
+          VERSION: ${{ steps.version.outputs.display }}
         shell: bash
         run: |
           git fetch --quiet origin master '+refs/heads/change/*:refs/remotes/origin/change/*'
@@ -192,6 +197,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.version.outputs.version }}
+          DISPLAY: ${{ steps.version.outputs.display }}
         shell: bash
         run: |
           set -euo pipefail
@@ -211,7 +217,7 @@ jobs:
           } > "$RUNNER_TEMP/notes.md"
           gh release create "v$VERSION" redcolumn-custom-Setup.exe redcolumn-custom-Setup.exe.blockmap latest.yml \
             --repo "$GITHUB_REPOSITORY" --target "$sha" \
-            --title "redcolumn custom $VERSION (${sha:0:12})" --notes-file "$RUNNER_TEMP/notes.md"
+            --title "redcolumn custom $DISPLAY (${sha:0:12})" --notes-file "$RUNNER_TEMP/notes.md"
 
       # Keep the newest five releases: the updater only needs the latest.
       - name: Remove old releases
