@@ -622,6 +622,10 @@ msgid "Delete this revision from the device?"
 msgstr "Eliminar esta revisão do dispositivo?"
 
 #: apps/web/src/App.tsx
+msgid "Delete {count} pages? Markups on them are deleted too."
+msgstr ""
+
+#: apps/web/src/App.tsx
 msgid "Delete {n, plural, one {# markup} other {# markups}}?"
 msgstr "Eliminar {n, plural, one {# marcação} other {# marcações}}?"
 
@@ -2057,6 +2061,14 @@ msgstr "Espaços"
 #: apps/web/src/App.tsx
 msgid "Split Cell"
 msgstr "Dividir célula"
+
+#: apps/web/src/App.tsx
+msgid "Split Count by Selected"
+msgstr ""
+
+#: apps/web/src/App.tsx
+msgid "Split Count from Here"
+msgstr ""
 
 #: apps/web/src/App.tsx
 msgid "Split View"
@@ -10582,6 +10594,14 @@ msgstr "Sincronizar com o Excel ⚠"
 msgid "Sync to Excel ✓"
 msgstr "Sincronizar com o Excel ✓"
 
+#: apps/web/src/components/MarkupList.tsx apps/web/src/components/MenuBar.tsx apps/web/src/components/Ribbon.tsx apps/web/src/components/TakeoffReview.tsx
+msgid "Takeoff"
+msgstr "Medições"
+
+#: apps/web/src/components/MarkupList.tsx
+msgid "Takeoff view: show the items of each measurement’s assembly, with their quantities, under it"
+msgstr ""
+
 #: apps/web/src/components/MarkupList.tsx apps/web/src/components/QuantitiesDialog.tsx apps/web/src/model3d/Review.tsx apps/web/src/takeoff/reports.ts
 msgid "Total"
 msgstr ""
@@ -10617,6 +10637,10 @@ msgstr "{label} — clique para ordenar, arraste para reordenar, clique com o bo
 #: apps/web/src/components/MarkupList.tsx
 msgid "{lead}{span}Reply"
 msgstr "{lead}{span}Responder"
+
+#: apps/web/src/components/MarkupList.tsx
+msgid "{name}: {text} (set by hand)"
+msgstr ""
 
 #: apps/web/src/components/MarkupList.tsx
 msgid "— required —"
@@ -11151,10 +11175,6 @@ msgstr "Sugerir uma funcionalidade"
 #: apps/web/src/components/MenuBar.tsx
 msgid "Summary…"
 msgstr "Resumo…"
-
-#: apps/web/src/components/MenuBar.tsx apps/web/src/components/Ribbon.tsx apps/web/src/components/TakeoffReview.tsx
-msgid "Takeoff"
-msgstr "Medições"
 
 #: apps/web/src/components/MenuBar.tsx apps/web/src/components/ToolBar.tsx
 msgid "Text & Notes"
@@ -12077,8 +12097,16 @@ msgid "Back Up…"
 msgstr "Cópia de segurança…"
 
 #: apps/web/src/components/PreferencesDialog.tsx
+msgid "Bevel join"
+msgstr ""
+
+#: apps/web/src/components/PreferencesDialog.tsx
 msgid "Bring replies when pasting markups"
 msgstr "Trazer as respostas ao colar marcações"
+
+#: apps/web/src/components/PreferencesDialog.tsx
+msgid "Butt cap"
+msgstr ""
 
 #: apps/web/src/components/PreferencesDialog.tsx
 msgid "CCITT G4"
@@ -12433,6 +12461,14 @@ msgid "Let an Embedding Application Set Document IDs and Turn Off Commands"
 msgstr "Permitir que uma aplicação incorporadora defina IDs de documentos e desative comandos"
 
 #: apps/web/src/components/PreferencesDialog.tsx
+msgid "Line Cap"
+msgstr ""
+
+#: apps/web/src/components/PreferencesDialog.tsx
+msgid "Line Join"
+msgstr ""
+
+#: apps/web/src/components/PreferencesDialog.tsx
 msgid "Lines, ends and intersections in the PDF (hold Alt to bypass)"
 msgstr "Linhas, extremos e interseções no PDF (mantenha Alt para ignorar)"
 
@@ -12479,6 +12515,10 @@ msgstr "Botão do meio do rato"
 #: apps/web/src/components/PreferencesDialog.tsx
 msgid "Minutes"
 msgstr "Minutos"
+
+#: apps/web/src/components/PreferencesDialog.tsx
+msgid "Miter join"
+msgstr ""
 
 #: apps/web/src/components/PreferencesDialog.tsx
 msgid "Monochrome"
@@ -12541,6 +12581,10 @@ msgid "Number Format"
 msgstr "Formato de número"
 
 #: apps/web/src/components/PreferencesDialog.tsx
+msgid "Number the Items of a Count"
+msgstr ""
+
+#: apps/web/src/components/PreferencesDialog.tsx
 msgid "Object snap tracking follows every polar angle from acquired points, not only straight across and up and down"
 msgstr "O rastreio de ajuste a objetos segue todos os ângulos polares a partir dos pontos adquiridos, não apenas na horizontal e na vertical"
 
@@ -12555,6 +12599,14 @@ msgstr "Armazenamento sem ligação idiomas OCR dispositivo"
 #: apps/web/src/components/PreferencesDialog.tsx
 msgid "On a document on a server, a pasted markup brings its replies as new replies by you. Undo takes the pasted replies back with the markup. Off pastes the markup alone. Documents on this device always keep their replies."
 msgstr "Num documento num servidor, uma marcação colada traz as suas respostas como novas respostas suas. Anular retira as respostas coladas juntamente com a marcação. Desativado, cola apenas a marcação. Os documentos neste dispositivo mantêm sempre as respostas."
+
+#: apps/web/src/components/PreferencesDialog.tsx
+msgid "On every count"
+msgstr ""
+
+#: apps/web/src/components/PreferencesDialog.tsx
+msgid "On the selected count only"
+msgstr ""
 
 #: apps/web/src/components/PreferencesDialog.tsx
 msgid "Only sheet numbers and names are read off the pages; type this tag on each sheet (Sets panel › #)"
@@ -12785,6 +12837,14 @@ msgid "Rotation Input"
 msgstr "Introdução de rotação"
 
 #: apps/web/src/components/PreferencesDialog.tsx
+msgid "Round cap"
+msgstr ""
+
+#: apps/web/src/components/PreferencesDialog.tsx
+msgid "Round join"
+msgstr ""
+
+#: apps/web/src/components/PreferencesDialog.tsx
 msgid "Save Template As"
 msgstr "Guardar modelo como"
 
@@ -12999,6 +13059,10 @@ msgstr "Velocidade e sensação"
 #: apps/web/src/components/PreferencesDialog.tsx apps/web/src/components/Ribbon.tsx
 msgid "Spelling"
 msgstr "Ortografia"
+
+#: apps/web/src/components/PreferencesDialog.tsx
+msgid "Square cap"
+msgstr ""
 
 #: apps/web/src/components/PreferencesDialog.tsx
 msgid "Square off a line or circle from the point being drawn from"

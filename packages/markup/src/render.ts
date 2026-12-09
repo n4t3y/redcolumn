@@ -18,6 +18,7 @@ import { hatchDraw, paintHatchCell, type HatchDraw, type HatchSpec } from './hat
 import { BLEND_MODES, blendsFillOnly, cssFont, dashPattern, effectiveBlendMode, FONT_FAMILIES, labelStyle, textColor } from './style';
 import { fontKeyword } from './fonts';
 import { styledParts, type ArtText, type LineArt, type TextMeasure } from './lineStyle';
+import { strokeEnds } from './strokeEnds';
 import { connectorLabel } from './flowchart';
 
 export const TEXT_FONT_FAMILY = 'Helvetica, Arial, sans-serif';
@@ -468,8 +469,10 @@ export function drawMarkup(ctx: CanvasRenderingContext2D, m: Markup, zoom = Infi
   const lineWidth = Math.max(style.width, 1 / zoom);
   ctx.lineWidth = lineWidth;
   ctx.strokeStyle = style.stroke;
-  ctx.lineJoin = 'round';
-  ctx.lineCap = m.type === 'highlighter' ? 'butt' : 'round';
+  // Line ends and corners as the preference sets them; a highlighter always has flat ends.
+  const ends = strokeEnds();
+  ctx.lineJoin = ends.join;
+  ctx.lineCap = m.type === 'highlighter' ? 'butt' : ends.cap;
   // An AI draft no person has approved yet is drawn dashed, whatever its own line, so it reads as a proposal.
   const draftDash = isAiDraft(m) ? Math.max(lineWidth, 2 / (Number.isFinite(zoom) ? zoom : 1)) : 0;
   const dash = draftDash ? [draftDash * 5, draftDash * 3] : (style.dashArray ?? dashPattern(style.dash, lineWidth));
@@ -502,7 +505,7 @@ export function drawMarkup(ctx: CanvasRenderingContext2D, m: Markup, zoom = Infi
       ctx.globalAlpha = strokeAlpha;
       ctx.setLineDash(part.decoration ? [] : dash);
       // An exact dash pattern is drawn with flat ends, as other viewers do; presets use round ones for dots.
-      if (style.dashArray) ctx.lineCap = part.decoration ? 'round' : 'butt';
+      if (style.dashArray) ctx.lineCap = part.decoration ? ends.cap : 'butt';
       ctx.stroke();
       ctx.restore();
     }

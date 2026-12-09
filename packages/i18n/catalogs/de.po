@@ -2063,6 +2063,14 @@ msgid "Split Cell"
 msgstr "Zelle teilen"
 
 #: apps/web/src/App.tsx
+msgid "Split Count by Selected"
+msgstr ""
+
+#: apps/web/src/App.tsx
+msgid "Split Count from Here"
+msgstr ""
+
+#: apps/web/src/App.tsx
 msgid "Split View"
 msgstr "Geteilte Ansicht"
 
@@ -10586,6 +10594,14 @@ msgstr "Mit Excel synchronisieren ⚠"
 msgid "Sync to Excel ✓"
 msgstr "Mit Excel synchronisieren ✓"
 
+#: apps/web/src/components/MarkupList.tsx apps/web/src/components/MenuBar.tsx apps/web/src/components/Ribbon.tsx apps/web/src/components/TakeoffReview.tsx
+msgid "Takeoff"
+msgstr "Mengenermittlung"
+
+#: apps/web/src/components/MarkupList.tsx
+msgid "Takeoff view: show the items of each measurement’s assembly, with their quantities, under it"
+msgstr ""
+
 #: apps/web/src/components/MarkupList.tsx apps/web/src/components/QuantitiesDialog.tsx apps/web/src/model3d/Review.tsx apps/web/src/takeoff/reports.ts
 msgid "Total"
 msgstr "Gesamt"
@@ -10621,6 +10637,10 @@ msgstr "{label} — Klicken zum Sortieren, Ziehen zum Umordnen, Rechtsklick für
 #: apps/web/src/components/MarkupList.tsx
 msgid "{lead}{span}Reply"
 msgstr "{lead}{span}Antwort"
+
+#: apps/web/src/components/MarkupList.tsx
+msgid "{name}: {text} (set by hand)"
+msgstr ""
 
 #: apps/web/src/components/MarkupList.tsx
 msgid "— required —"
@@ -11155,10 +11175,6 @@ msgstr "Funktion vorschlagen"
 #: apps/web/src/components/MenuBar.tsx
 msgid "Summary…"
 msgstr "Übersicht…"
-
-#: apps/web/src/components/MenuBar.tsx apps/web/src/components/Ribbon.tsx apps/web/src/components/TakeoffReview.tsx
-msgid "Takeoff"
-msgstr "Mengenermittlung"
 
 #: apps/web/src/components/MenuBar.tsx apps/web/src/components/ToolBar.tsx
 msgid "Text & Notes"
@@ -12081,7 +12097,15 @@ msgid "Back Up…"
 msgstr "Sichern…"
 
 #: apps/web/src/components/PreferencesDialog.tsx
+msgid "Bevel join"
+msgstr ""
+
+#: apps/web/src/components/PreferencesDialog.tsx
 msgid "Bring replies when pasting markups"
+msgstr ""
+
+#: apps/web/src/components/PreferencesDialog.tsx
+msgid "Butt cap"
 msgstr ""
 
 #: apps/web/src/components/PreferencesDialog.tsx
@@ -12437,6 +12461,14 @@ msgid "Let an Embedding Application Set Document IDs and Turn Off Commands"
 msgstr "Einbettender Anwendung erlauben, Dokument-IDs festzulegen und Befehle zu deaktivieren"
 
 #: apps/web/src/components/PreferencesDialog.tsx
+msgid "Line Cap"
+msgstr ""
+
+#: apps/web/src/components/PreferencesDialog.tsx
+msgid "Line Join"
+msgstr ""
+
+#: apps/web/src/components/PreferencesDialog.tsx
 msgid "Lines, ends and intersections in the PDF (hold Alt to bypass)"
 msgstr "Linien, Enden und Schnittpunkte in der PDF (Alt gedrückt halten zum Umgehen)"
 
@@ -12483,6 +12515,10 @@ msgstr "Mittlere Maustaste"
 #: apps/web/src/components/PreferencesDialog.tsx
 msgid "Minutes"
 msgstr "Minuten"
+
+#: apps/web/src/components/PreferencesDialog.tsx
+msgid "Miter join"
+msgstr ""
 
 #: apps/web/src/components/PreferencesDialog.tsx
 msgid "Monochrome"
@@ -12545,6 +12581,10 @@ msgid "Number Format"
 msgstr "Zahlenformat"
 
 #: apps/web/src/components/PreferencesDialog.tsx
+msgid "Number the Items of a Count"
+msgstr ""
+
+#: apps/web/src/components/PreferencesDialog.tsx
 msgid "Object snap tracking follows every polar angle from acquired points, not only straight across and up and down"
 msgstr "Die Objektfangspur folgt jedem Polarwinkel von erfassten Punkten, nicht nur waagerecht und senkrecht"
 
@@ -12558,6 +12598,14 @@ msgstr "Offline Speicher OCR Sprachen Gerät"
 
 #: apps/web/src/components/PreferencesDialog.tsx
 msgid "On a document on a server, a pasted markup brings its replies as new replies by you. Undo takes the pasted replies back with the markup. Off pastes the markup alone. Documents on this device always keep their replies."
+msgstr ""
+
+#: apps/web/src/components/PreferencesDialog.tsx
+msgid "On every count"
+msgstr ""
+
+#: apps/web/src/components/PreferencesDialog.tsx
+msgid "On the selected count only"
 msgstr ""
 
 #: apps/web/src/components/PreferencesDialog.tsx
@@ -12789,6 +12837,14 @@ msgid "Rotation Input"
 msgstr "Drehungseingabe"
 
 #: apps/web/src/components/PreferencesDialog.tsx
+msgid "Round cap"
+msgstr ""
+
+#: apps/web/src/components/PreferencesDialog.tsx
+msgid "Round join"
+msgstr ""
+
+#: apps/web/src/components/PreferencesDialog.tsx
 msgid "Save Template As"
 msgstr "Vorlage speichern unter"
 
@@ -13003,6 +13059,10 @@ msgstr "Geschwindigkeit & Verhalten"
 #: apps/web/src/components/PreferencesDialog.tsx apps/web/src/components/Ribbon.tsx
 msgid "Spelling"
 msgstr "Rechtschreibung"
+
+#: apps/web/src/components/PreferencesDialog.tsx
+msgid "Square cap"
+msgstr ""
 
 #: apps/web/src/components/PreferencesDialog.tsx
 msgid "Square off a line or circle from the point being drawn from"

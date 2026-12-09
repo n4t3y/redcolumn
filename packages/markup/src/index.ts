@@ -23,6 +23,7 @@ export {
 } from './countSymbol';
 export { TYPE_INFO, type MarkupTypeInfo } from './types';
 export * from './style';
+export { DEFAULT_STROKE_ENDS, MITER_LIMIT, pdfLineCap, pdfLineJoin, setStrokeEnds, STROKE_CAPS, STROKE_JOINS, strokeEnds, strokeEndsOverhang, type LineCap, type LineJoin, type StrokeEnds } from './strokeEnds';
 export { lineArt, lineStyleFonts, lineStyleHasText, lineStyleReach, readLineStyle, styledParts, type ArtText, type CustomLine, type LineArt, type TextMeasure } from './lineStyle';
 export { documentLineStyles, parseBlx, setTitle, type LineSet } from './lineSet';
 export { DEFAULT_LINE_SETS } from './defaultLines';

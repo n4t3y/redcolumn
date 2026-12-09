@@ -2155,6 +2155,19 @@
   width: 90px;
 }
 
+/* Icon buttons, one chosen (Tools › Sketch › Line Join and Line Cap), lined up with the selects above. */
+.pref-seg-cell {
+  display: flex;
+}
+
+.pref-seg .seg-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 30px;
+  padding: 0;
+}
+
 .pref-spin {
   display: inline-flex;
   align-items: center;
