@@ -15,7 +15,7 @@ The scale controls are at the right of the navigation bar:
 
 The list offers imperial (Architectural and Engineering) or metric scales, depending on **Units** in [Preferences](#preferences) › **General** › **Units**, and preset scales show lengths, areas and volumes in the default units chosen there.
 
-The page keeps its scale's units when you save and reopen the PDF: a scale with lengths in mm and areas in m² still shows new areas in m², even on a page with no measurements yet.
+Areas always show in the **Area** unit chosen in [Preferences](#preferences) › **Units**, whatever unit the page's scale or the file's own measurements use (for example a file from another program that measured in mm²). Changing that preference changes every area at once. A page whose scale is in the other unit system (imperial while you work in metric) keeps its own units.
 
 ## Change the units and scale while measuring
 

@@ -220,8 +220,21 @@ export const VOLUME_LABELS: Record<LengthUnit, string> = {
   km: 'km³',
 };
 
-/** The unit a scale shows areas in. */
-export const areaUnitOf = (scale: Scale): LengthUnit => scale.areaUnit ?? scale.unit;
+const METRIC_UNITS: ReadonlySet<LengthUnit> = new Set(['mm', 'cm', 'm', 'km']);
+let preferredAreaUnit: LengthUnit | null = null;
+
+/**
+ * The area unit chosen in Preferences › Units: every scale in the same unit system (metric or
+ * imperial) shows areas in it, whatever unit the scale or the file's measurements name. Null lets
+ * each scale use its own.
+ */
+export function setPreferredAreaUnit(unit: LengthUnit | null): void {
+  preferredAreaUnit = unit;
+}
+
+/** The unit a scale shows areas in: the preferred one within its unit system, else its own. */
+export const areaUnitOf = (scale: Scale): LengthUnit =>
+  preferredAreaUnit && METRIC_UNITS.has(preferredAreaUnit) === METRIC_UNITS.has(scale.unit) ? preferredAreaUnit : (scale.areaUnit ?? scale.unit);
 /** The unit a scale shows volumes in. */
 export const volumeUnitOf = (scale: Scale): LengthUnit => scale.volumeUnit ?? scale.areaUnit ?? scale.unit;
 
