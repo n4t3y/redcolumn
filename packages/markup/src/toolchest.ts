@@ -4,7 +4,6 @@ import type { Dropped } from './diagnostics';
 import { toolSnapshot } from './toolSnapshot';
 import { mimeOf } from './import';
 import { removePredictor, rgbaToPngDataUrl, samplesToRgba } from './pdfExtras';
-import { hatchStyle, patternTile } from './hatchRead';
 import type { StampContent } from './stamp';
 import { MAX_FONT_STRING, cssDeclaration, familyFromPdfName, findLengths, trimQuotesAndSpace, type FontFamily } from './fonts';
 import { blendModeOfPdf, effectiveBlendMode, type LineDash, type LineEnding } from './style';
@@ -294,7 +293,6 @@ export async function parseBtx(xml: string, defaults: Defaults, fallbackTitle = 
       parts.push({ type: toolType(childType, childDict), revuType: childType, dict: childDict, x: Number(tag(c, 'X')) || 0, y: Number(tag(c, 'Y')) || 0 });
     }
     const seq = /<Sequence\b[^>]*>([\s\S]*?)<\/Sequence>/i.exec(body)?.[1];
-    await notePatternTiles([dict, ...parts.map((p) => p.dict)], m[1]!);
     const sequence = seq && /true/i.test(tag(seq, 'Enabled') ?? '') ? { start: Number(tag(seq, 'Start')) || 1, increment: Number(tag(seq, 'Increment')) || 1 } : undefined;
     const subject = str(dict.Subj) || tag(body, 'Subject') || '';
     const resources = await loadResources(body);
@@ -390,23 +388,6 @@ async function decodedText(v: string | null): Promise<string> {
     return utf8OrLatin1(await decodeRaw(v));
   } catch {
     return v;
-  }
-}
-
-/**
- * A hatched part's pattern is in the tool's resources: notes its tile size on the part as
- * /PatternTile (`patternTile`), which `toolStyle` turns into the hatch's scale. The resources are
- * read only when some part is hatched.
- */
-async function notePatternTiles(dicts: PdfDict[], xml: string) {
-  const hatched = dicts.filter((d) => ptrId(d.Pattern));
-  if (!hatched.length) return;
-  const resources = await loadResources(xml);
-  for (const d of hatched) {
-    const p = resources.get(ptrId(d.Pattern)!)?.dict;
-    const matrix = Array.isArray(p?.Matrix) ? p.Matrix.map((v) => num(v) ?? NaN) : null;
-    const tile = patternTile(num(p?.XStep), matrix && matrix.length === 6 && matrix.every(Number.isFinite) ? matrix : null);
-    if (tile) d.PatternTile = tile;
   }
 }
 
@@ -705,8 +686,6 @@ export function toolStyle(type: MarkupType, d: PdfDict, defaults: Defaults): Mar
   if (ca !== null) style.opacity = ca;
   const fillOpacity = num(d.FillOpacity) ?? num(d.ca);
   if (fillOpacity !== null && style.fill) style.fillOpacity = fillOpacity;
-  // A Revu hatch (its standard set is ours); `PatternTile` is the pattern's tile size, read from the tool's resources.
-  Object.assign(style, hatchStyle(str(d.PatternName), pdfColor(d.PatternColor), style.stroke, num(d.PatternTile)));
   const bs = d.BS as PdfDict | undefined;
   const border = Array.isArray(d.Border) ? num(d.Border[2]) : null;
   const w = num(bs?.W) ?? border;
