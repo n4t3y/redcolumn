@@ -2155,7 +2155,7 @@
   width: 90px;
 }
 
-/* Icon buttons, one chosen (Tools › Sketch › Line Join and Line Cap), lined up with the selects above. */
+/* Icon buttons, one chosen (Tools › Sketch › Line Join and Line End), lined up with the selects above. */
 .pref-seg-cell {
   display: flex;
 }

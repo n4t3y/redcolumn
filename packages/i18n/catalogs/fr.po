@@ -12105,7 +12105,7 @@ msgid "Bring replies when pasting markups"
 msgstr ""
 
 #: apps/web/src/components/PreferencesDialog.tsx
-msgid "Butt cap"
+msgid "Flush end"
 msgstr ""
 
 #: apps/web/src/components/PreferencesDialog.tsx
@@ -12461,7 +12461,7 @@ msgid "Let an Embedding Application Set Document IDs and Turn Off Commands"
 msgstr "Laisser une application intégratrice définir les identifiants de document et désactiver des commandes"
 
 #: apps/web/src/components/PreferencesDialog.tsx
-msgid "Line Cap"
+msgid "Line End"
 msgstr ""
 
 #: apps/web/src/components/PreferencesDialog.tsx
@@ -12837,7 +12837,7 @@ msgid "Rotation Input"
 msgstr "Saisie de la rotation"
 
 #: apps/web/src/components/PreferencesDialog.tsx
-msgid "Round cap"
+msgid "Round end"
 msgstr ""
 
 #: apps/web/src/components/PreferencesDialog.tsx
@@ -13061,7 +13061,7 @@ msgid "Spelling"
 msgstr "Orthographe"
 
 #: apps/web/src/components/PreferencesDialog.tsx
-msgid "Square cap"
+msgid "Square end"
 msgstr ""
 
 #: apps/web/src/components/PreferencesDialog.tsx

@@ -1,6 +1,6 @@
 import { expect, test, type App } from '../support/app.ts';
 
-// Preferences › Tools › Sketch › Line Join and Line Cap: how the corners and ends of markup lines are
+// Preferences › Tools › Sketch › Line Join and Line End: how the corners and ends of markup lines are
 // drawn (packages/markup/src/strokeEnds.ts). Round by default; the choice is kept between launches.
 
 /** A thick corner, so its end and its corner show clearly. */
@@ -46,7 +46,7 @@ async function openSketchPreferences(app: App) {
   await app.page.getByRole('tab', { name: 'Sketch', exact: true }).click();
 }
 
-test('Line Join and Line Cap redraw markups and are kept after a reload', async ({ app }) => {
+test('Line Join and Line End redraw markups and are kept after a reload', async ({ app }) => {
   await app.open('plan.pdf');
   await addCorner(app);
   // Round: the end reaches back past the start point; the corner is rounded off.
@@ -54,19 +54,19 @@ test('Line Join and Line Cap redraw markups and are kept after a reload', async 
 
   await openSketchPreferences(app);
   await expect(app.page.getByRole('radio', { name: 'Round join' })).toHaveAttribute('aria-checked', 'true');
-  await expect(app.page.getByRole('radio', { name: 'Round cap' })).toHaveAttribute('aria-checked', 'true');
+  await expect(app.page.getByRole('radio', { name: 'Round end' })).toHaveAttribute('aria-checked', 'true');
   await app.page.getByRole('radio', { name: 'Miter join' }).click();
-  await app.page.getByRole('radio', { name: 'Butt cap' }).click();
+  await app.page.getByRole('radio', { name: 'Flush end' }).click();
   await expect(app.page.getByRole('radio', { name: 'Miter join' })).toHaveAttribute('aria-checked', 'true');
-  await expect(app.page.getByRole('radio', { name: 'Butt cap' })).toHaveAttribute('aria-checked', 'true');
-  await expect(app.page.getByRole('radio', { name: 'Round cap' })).toHaveAttribute('aria-checked', 'false');
+  await expect(app.page.getByRole('radio', { name: 'Flush end' })).toHaveAttribute('aria-checked', 'true');
+  await expect(app.page.getByRole('radio', { name: 'Round end' })).toHaveAttribute('aria-checked', 'false');
   // Cancel leaves them as they were.
   await app.page.getByRole('button', { name: 'Cancel', exact: true }).click();
   expect(await redAt(app, PROBES)).toEqual([true, false]);
 
   await openSketchPreferences(app);
   await app.page.getByRole('radio', { name: 'Miter join' }).click();
-  await app.page.getByRole('radio', { name: 'Butt cap' }).click();
+  await app.page.getByRole('radio', { name: 'Flush end' }).click();
   await app.page.getByRole('button', { name: 'Save', exact: true }).click();
   // Flat: the line stops at its start point; mitered: the corner is square.
   await expect.poll(() => redAt(app, PROBES)).toEqual([false, true]);
@@ -79,6 +79,6 @@ test('Line Join and Line Cap redraw markups and are kept after a reload', async 
   await expect.poll(() => redAt(app, PROBES)).toEqual([false, true]);
   await openSketchPreferences(app);
   await expect(app.page.getByRole('radio', { name: 'Miter join' })).toHaveAttribute('aria-checked', 'true');
-  await expect(app.page.getByRole('radio', { name: 'Butt cap' })).toHaveAttribute('aria-checked', 'true');
+  await expect(app.page.getByRole('radio', { name: 'Flush end' })).toHaveAttribute('aria-checked', 'true');
   expect(app.errors).toEqual([]);
 });

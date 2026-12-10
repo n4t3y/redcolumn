@@ -713,10 +713,10 @@ export function PreferencesDialog({ author, onAuthor, onClose, initialCategory, 
           ['round', msg('Round join'), <JoinIcon key="round" join="round" />],
           ['bevel', msg('Bevel join'), <JoinIcon key="bevel" join="bevel" />],
         ])}
-        {buttons('strokeCap', msg('Line Cap'), [
-          ['butt', msg('Butt cap'), <CapIcon key="butt" cap="butt" />],
-          ['round', msg('Round cap'), <CapIcon key="round" cap="round" />],
-          ['square', msg('Square cap'), <CapIcon key="square" cap="square" />],
+        {buttons('strokeCap', msg('Line End'), [
+          ['butt', msg('Flush end'), <CapIcon key="butt" cap="butt" />],
+          ['round', msg('Round end'), <CapIcon key="round" cap="round" />],
+          ['square', msg('Square end'), <CapIcon key="square" cap="square" />],
         ])}
       </Grid>
     ),
@@ -1332,7 +1332,7 @@ function JoinIcon({ join }: { join: LineJoin }) {
   );
 }
 
-/** A thick line's end drawn with a cap, its middle line to the end point over it (Tools › Sketch › Line Cap). */
+/** A thick line's end drawn with a cap, its middle line to the end point over it (Tools › Sketch › Line End). */
 function CapIcon({ cap }: { cap: LineCap }) {
   return (
     <svg className="stroke-icon" viewBox="0 0 32 32" width="30" height="30" aria-hidden="true" fill="none">
