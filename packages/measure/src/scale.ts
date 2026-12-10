@@ -222,6 +222,7 @@ export const VOLUME_LABELS: Record<LengthUnit, string> = {
 
 const METRIC_UNITS: ReadonlySet<LengthUnit> = new Set(['mm', 'cm', 'm', 'km']);
 let preferredAreaUnit: LengthUnit | null = null;
+let preferredVolumeUnit: LengthUnit | null = null;
 
 /**
  * The area unit chosen in Preferences › Units: every scale in the same unit system (metric or
@@ -232,11 +233,17 @@ export function setPreferredAreaUnit(unit: LengthUnit | null): void {
   preferredAreaUnit = unit;
 }
 
+/** The volume unit chosen in Preferences › Units, used as `setPreferredAreaUnit` is for areas. */
+export function setPreferredVolumeUnit(unit: LengthUnit | null): void {
+  preferredVolumeUnit = unit;
+}
+
 /** The unit a scale shows areas in: the preferred one within its unit system, else its own. */
 export const areaUnitOf = (scale: Scale): LengthUnit =>
   preferredAreaUnit && METRIC_UNITS.has(preferredAreaUnit) === METRIC_UNITS.has(scale.unit) ? preferredAreaUnit : (scale.areaUnit ?? scale.unit);
-/** The unit a scale shows volumes in. */
-export const volumeUnitOf = (scale: Scale): LengthUnit => scale.volumeUnit ?? scale.areaUnit ?? scale.unit;
+/** The unit a scale shows volumes in: the preferred one within its unit system, else its own. */
+export const volumeUnitOf = (scale: Scale): LengthUnit =>
+  preferredVolumeUnit && METRIC_UNITS.has(preferredVolumeUnit) === METRIC_UNITS.has(scale.unit) ? preferredVolumeUnit : (scale.volumeUnit ?? scale.areaUnit ?? scale.unit);
 
 /** How a scale names its area unit. */
 export const areaLabelOf = (scale: Scale): string => {
