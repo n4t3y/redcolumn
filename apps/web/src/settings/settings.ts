@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import type { ThemeChoice } from '../theme/themes';
 import type { PrintSetup } from '../documents/printLayout';
-import { DEFAULT_SCALE, SCALE_PRESETS, setPreferredAreaUnit, setPreferredVolumeUnit, UNIT_PRECISION, type LengthUnit, type Scale } from '@nb/measure';
+import { DEFAULT_SCALE, SCALE_PRESETS, setPreferredAreaUnit, setPreferredLengthUnit, setPreferredVolumeUnit, UNIT_PRECISION, type LengthUnit, type Scale } from '@nb/measure';
 import { DEFAULT_STROKE_ENDS, setStrokeEnds, type LineCap, type LineJoin } from '@nb/markup';
 import {
   clampViewDistance,
@@ -802,7 +802,8 @@ const listeners = new Set<() => void>();
 /** Pages with no scale set measure at full size, shown in the default units. */
 function applyDefaultScale(s: Settings) {
   Object.assign(DEFAULT_SCALE, { unit: s.lengthUnit, areaUnit: s.areaUnit, volumeUnit: s.volumeUnit, feetInches: false, precision: UNIT_PRECISION[s.lengthUnit] });
-  // Every page's areas and volumes follow the preferred units, whatever its scale or measurements say.
+  // Every page's lengths, areas and volumes follow the preferred units, whatever its scale or measurements say.
+  setPreferredLengthUnit(s.lengthUnit);
   setPreferredAreaUnit(s.areaUnit);
   setPreferredVolumeUnit(s.volumeUnit);
 }
