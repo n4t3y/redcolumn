@@ -96,6 +96,23 @@ test('pages with no scale use the default units', () => {
   assert.equal(DEFAULT_SCALE.areaUnit, 'm');
 });
 
+test("areas follow Preferences › Units › Area whatever unit the page's scale or its measurements use", () => {
+  settings.set({ unitSystem: 'metric', lengthUnit: 'mm', areaUnit: 'm' });
+  const base = { ...preset('1:100'), unit: 'mm' as const, precision: 2 };
+  // 2.5 m² is 2,500,000 mm²: a scale saying mm², or saying nothing beside mm lengths, still shows m².
+  assert.equal(formatArea(2.5, { ...base, areaUnit: 'mm' }), '2.50 m²');
+  assert.equal(formatArea(2.5, base), '2.50 m²');
+  // Bluebeam's own wording for mm² does not name m², so m² is written the usual way.
+  assert.equal(formatArea(2.5, { ...base, areaUnit: 'mm', areaLabel: { unit: 'mm', label: 'sq mm' } }), '2.50 m²');
+  // A change of preference applies at once: 2.5 m² is 25,000 cm².
+  settings.set({ areaUnit: 'cm' });
+  assert.equal(formatArea(2.5, base), '25,000.00 cm²');
+  // A page drawn in the other system keeps its own units (Preferences only offer this system's).
+  const feet = preset('1/8" = 1\'-0"');
+  assert.match(formatArea(1, feet), / sf$/);
+  settings.set({ areaUnit: 'm' });
+});
+
 test('zoomToSearchResults defaults to true and parses from exported preferences', () => {
   assert.equal(DEFAULT_SETTINGS.zoomToSearchResults, true);
   assert.deepEqual(settings.parse(JSON.stringify({ settings: { zoomToSearchResults: false } })), { zoomToSearchResults: false });
