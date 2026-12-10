@@ -211,8 +211,11 @@ The order that worked (turnable arcs, fork #10 to #12, main project #592 and #59
      `origin/master` in both orders in a throwaway branch; if either conflicts, move one change's
      code a few lines away.
 4. **Run the full web e2e suite** once on `origin/master` with the PR branches merged in (a
-   detached throwaway merge, `pnpm e2e:web -- --trace off`, in the background, about 25 minutes),
-   and check any failure on plain `origin/master`.
+   detached throwaway merge, `pnpm e2e:web -- --trace off`, in the background, about 30 minutes),
+   and check any failure on plain `origin/master`. Run it in the main checkout (`git checkout
+   --detach <merge>`, then back to `custom`), not a worktree: there the dev server will not serve
+   the linked packages' WebAssembly (sqlite) and dozens of tests fail on `wasm streaming compile
+   failed`. Unit tests are fine in a worktree.
 5. **Screenshots** for interface changes, with a temporary spec as in step 3, before and after.
 6. **Draft the main project's issue and the PR bodies** in the scratchpad (the issue in its
    *Contributor-ready task* fields; the PR in its template's headings), and send the file and the
