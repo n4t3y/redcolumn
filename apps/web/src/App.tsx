@@ -11545,10 +11545,13 @@ export function App() {
               ? {
                   scale: scales[pageIndex] ?? null,
                   disabled: activeReadOnly,
-                  // The area tool, or only area measurements selected: the group offers the area unit.
-                  quantity: MEASURE_TOOLS.some((t) => t.tool === toolsState.tool)
-                    ? toolsState.tool === 'area' ? 'area' : 'length'
-                    : selectedMarkups.filter((m) => isMeasureKind(m.type)).every((m) => quantityOf(m.type as MeasureKind, measureProps(m)) === 'area') ? 'area' : 'length',
+                  // The area or volume tool, or only area (or only volume) measurements selected: the group offers that unit.
+                  quantity: ((): 'length' | 'area' | 'volume' => {
+                    if (MEASURE_TOOLS.some((t) => t.tool === toolsState.tool)) return toolsState.tool === 'area' || toolsState.tool === 'volume' ? toolsState.tool : 'length';
+                    const kinds = new Set(selectedMarkups.filter((m) => isMeasureKind(m.type)).map((m) => quantityOf(m.type as MeasureKind, measureProps(m))));
+                    const [only] = kinds;
+                    return kinds.size === 1 && (only === 'area' || only === 'volume') ? only : 'length';
+                  })(),
                   onPreset: (scale) => activeOpen.store.setScale([pageIndex], withDefaultUnits(scale)),
                   onCustom: () => {
                     setCustomScalePage(pageIndex);
