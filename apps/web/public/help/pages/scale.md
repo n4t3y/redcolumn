@@ -15,7 +15,7 @@ The scale controls are at the right of the navigation bar:
 
 The list offers imperial (Architectural and Engineering) or metric scales, depending on **Units** in [Preferences](#preferences) › **General** › **Units**, and preset scales show lengths, areas and volumes in the default units chosen there.
 
-Areas always show in the **Area** unit, and volumes in the **Volume** unit, chosen in [Preferences](#preferences) › **Units**, whatever unit the page's scale or the file's own measurements use (for example a file from another program that measured in mm² or mm³). Changing those preferences changes every area or volume at once. A page whose scale is in the other unit system (imperial while you work in metric) keeps its own units.
+Lengths always show in the **Length** unit, areas in the **Area** unit and volumes in the **Volume** unit chosen in [Preferences](#preferences) › **Units**, whatever unit the page's scale or the file's own measurements use (for example a file from another program whose scale is in m, or that measured in mm²). Changing those preferences changes every measurement at once. Lengths show the unit's own precision (whole millimetres, 0.01 m) until you pick another under **Precision**. A page whose scale is in the other unit system (imperial while you work in metric) keeps its own units.
 
 ## Change the units and scale while measuring
 
