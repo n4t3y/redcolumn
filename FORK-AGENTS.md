@@ -103,10 +103,17 @@ pnpm --filter @nb/e2e exec playwright test --project=web --trace off <related sp
 - `pnpm verify:fast` runs the first three lines; use it when you can.
 - The project wants Node 24. If the machine has another version, run the affected tests once with
   `npx -y node@24 --test ...` as well.
-- To test a branch without leaving `custom`, use a worktree in the scratchpad with each
-  `node_modules` folder symlinked from the main checkout, and set
+- To test a branch without leaving `custom`, use a worktree in the scratchpad, give it
+  `node_modules` with `.github/fork/worktree-modules.sh <main checkout> <worktree>` (plain symlinks
+  would test the main checkout's `@nb/*` packages, not the worktree's), and set
   `pnpm_config_verify_deps_before_run=false` (otherwise pnpm tries to reinstall and fails without a
   terminal). Remove it afterwards: `git worktree remove --force <dir>`.
+- When the main project changes `pnpm-lock.yaml` (a new release often does), run
+  `pnpm install --frozen-lockfile` before testing, or tools fail with missing modules.
+- If Playwright says its browser is missing after the main project upgraded it, the machine's browser
+  is an older build: link it under the name asked for (for example
+  `ln -s /opt/pw-browsers/chromium_headless_shell-1243 /opt/pw-browsers/chromium_headless_shell-1255`,
+  and the same for `chromium-*`). Never `playwright install`.
 - An e2e failure: run that test alone on `origin/master` (`git checkout --detach origin/master`).
   If it fails there too it is not yours; say so, with the test's name. A failure that passes when
   rerun alone is flakiness under load: rerun it twice before calling it that.
@@ -145,7 +152,14 @@ done
 
 Then tell the user the version, what to try, and what you could not check yourself (for example
 how Revu shows a file: they test that). The start screen's *What's new* card lists every change in
-the build that the main project does not have yet, by issue title, so keep titles readable.
+the build that the main project does not have yet, by issue title, so keep titles readable. A
+closed issue is left off (that is how a superseded change is hidden), and so is a branch with no
+commits of its own yet.
+
+Versions: the main project's major.minor, then its patch followed by a five-digit build number
+(main 0.2.1, build 1: `0.2.100001`). On a main `.0` version the real version loses the leading
+zeros (`0.2.3`) and the release title and card show it padded (`0.2.000003`); see FORK.md. Do not
+describe a build to the user as `0.2.3`: they read it as main 0.2.3.
 
 ## 8. When the sync reports a conflict
 
@@ -160,6 +174,17 @@ git push origin <branch>
 
 Then merge `origin/master` and the fixed branch into `custom` the same way. Read both sides of each
 conflict: two unrelated additions in the same place usually both stay.
+
+- A main project release usually conflicts with several branches at once, and `custom` then keeps
+  the old main version: the What's new list shrinks and the version does not move. Fix every
+  conflicting branch, then merge each fixed branch into `custom` (it brings `master` with it).
+- Also look for conflicts git does not report: a new test from the main project that fails once a
+  change is in (moved markups now snap, so a main test's short drag snapped). Adjust the test's
+  input, not its expected values, and say so in that change's PR upstream.
+- If the main project merged the change itself (with others, or squashed), take its side of every
+  conflict: the branch then adds nothing and the sync retires it.
+- The workflows set `GH_REPO` to the fork: without it, `gh` in a checkout with an `upstream`
+  remote acts on the main project. Keep it when editing them.
 
 ## 9. Sending changes upstream
 
