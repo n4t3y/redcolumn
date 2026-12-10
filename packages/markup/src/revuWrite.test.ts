@@ -151,6 +151,21 @@ test('.btx: an imported group with layers, an arc and a measurement is written b
   assert.deepEqual(parts(set.items[0]!), [['rect', 'Grille', 'Grilles'], ['ellipticalArc', 'Swirl', 'Swirls'], ['area', 'Duct', 'Grilles']]);
 });
 
+test('.btx: an imported hatched tool is written back as Revu stored it, its pattern with it', async () => {
+  const tile = Buffer.from('0 0 1 RG 1 w -1 13.5 m 19.00001 13.5 l -1 4.5 m 19.00001 4.5 l S', 'latin1');
+  const stream = Buffer.concat([Buffer.from(`<</Type/Pattern/PatternType 1/PaintType 1/TilingType 1/BBox[0 0 18 18]/XStep 18/YStep 18/Matrix[2 0 0 2 0 0]/Resources<<>>/Length ${tile.length}>>\nstream\n`, 'latin1'), tile, Buffer.from('\nendstream', 'latin1')]);
+  const resources = `<Resources><ID>${hexZ('P')}</ID><Data>${deflateSync(stream).toString('hex')}</Data></Resources>`;
+  const dict = '<</Subtype/Square/Rect[0 0 20 20]/C[0 0 0]/Pattern/BBObjPtr_P/PatternName(Horizontal)/PatternColor[0 0 1]>>';
+  const xml = `<BluebeamRevuToolSet Version="1"><Title>Hatches</Title><ToolChestItem Version="1"><Name>QRGOYETREOFCJYJP</Name><Type>Bluebeam.PDF.Annotations.AnnotationSquare</Type><Raw>${hexZ(dict)}</Raw>${resources}<X>0</X><Y>0</Y><Index>1</Index><Mode>drawing</Mode></ToolChestItem></BluebeamRevuToolSet>`;
+  const set = await parseBtx(xml, defaults);
+  assert.equal(set.items[0]!.style.hatch, 'horizontal');
+  const again = await writeBtx(set);
+  assert.ok(again.includes(resources), 'the pattern is kept as it was');
+  const reread = await parseBtx(again, defaults);
+  assert.equal(reread.items[0]!.source!.raw, dict, 'the dictionary is byte for byte the same');
+  assert.deepEqual(reread.items.map(shape), set.items.map(shape));
+});
+
 test('.btx: a tool\'s Place Copy / Draw with Style choice is Revu\'s Drawing / Properties mode', async () => {
   const dict = '<</IC[1 0 0]/RD[1 1 1 1]/Subj(Architect)/Subtype/Circle/Rect[0 0 38 38]/C[1 0 0]/BS<</W 2>>>>';
   const child = `<Child><Type>Bluebeam.PDF.Annotations.AnnotationFreeText</Type><Raw>${hexZ('<</DS(font: Helvetica 12pt; color:#000000)/Subj(Text Box)/Subtype/FreeText/Rect[0 0 36 34]/C[]/BS<</W 0>>>>')}</Raw><X>0</X><Y>-1</Y></Child>`;

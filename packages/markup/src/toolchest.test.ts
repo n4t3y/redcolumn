@@ -3,6 +3,7 @@ import { deflateSync, inflateSync } from 'node:zlib';
 import { test } from 'node:test';
 import { parseBtx as parse, parsePdfObject, turnedPath } from './toolchest.ts';
 import type { MarkupStyle, MarkupType } from './model.ts';
+import { customHatchId } from './hatches.ts';
 import type { Dropped } from './diagnostics.ts';
 
 const base: MarkupStyle = { stroke: '#e11d48', fill: null, width: 1, opacity: 1 };
@@ -331,4 +332,35 @@ test('a group with a turned polygon places it turned, as Revu draws it', async (
   const xs = bar.points.map((p) => p[0]);
   const ys = bar.points.map((p) => p[1]);
   assert.deepEqual([Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)], [5, 7, 1, 11]);
+});
+
+/** A tool set's hatch tile, as Revu keeps it among the tool's resources: an 18 pt tile scaled by /Matrix. */
+const patternResource = (id: string, content: string, matrix: string, size = 18) =>
+  resource(id, withStream(`/Type/Pattern/PatternType 1/PaintType 1/TilingType 1/BBox[0 0 ${size} ${size}]/XStep ${size}/YStep ${size}/Matrix[${matrix}]/Resources<<>>`, Buffer.from(content, 'latin1')));
+/** Two lines across an 18 pt tile, a quarter from its top and bottom: the Horizontal hatch. */
+const HORIZONTAL = '0 0 1 RG 1 w -1 13.5 m 19.00001 13.5 l -1 4.5 m 19.00001 4.5 l S';
+
+test('a hatched tool and a hatched part of a group read their pattern from the tool set', async () => {
+  const part = `<Child><Type>Bluebeam.PDF.Annotations.AnnotationCircle</Type><Raw>${hexZ('<</Subtype/Circle/Rect[30 0 50 20]/C[0 0 0]/Pattern/BBObjPtr_P/PatternName(Horizontal)/PatternColor[1 0 0]>>')}</Raw><X>30</X><Y>0</Y><Index>1</Index></Child>`;
+  const dict = '<</Subtype/Square/Rect[0 0 20 20]/C[0 0 0]/IC[1 1 1]/FillOpacity 0.5/Pattern/BBObjPtr_P/PatternName(Horizontal)/PatternColor[0 0 1]>>';
+  const xml = `<BluebeamRevuToolSet><Title>T</Title><ToolChestItem Version="1"><Name>Box</Name><Type>Bluebeam.PDF.Annotations.AnnotationSquare</Type><Raw>${hexZ(dict)}</Raw>${patternResource('P', HORIZONTAL, '2 0 0 2 0 0')}${part}<Index>0</Index></ToolChestItem></BluebeamRevuToolSet>`;
+  const tool = (await parseBtx(xml)).items[0]!;
+  // The 18 pt Horizontal tile under /Matrix scale 2 is 36 pt with 2 pt lines: the 18 pt, 1 pt
+  // Horizontal hatch at 200 %. The colours are each part's /PatternColor.
+  const hatch = (s: MarkupStyle) => [s.hatch, s.hatchScale, s.hatchColor, s.hatchSpec];
+  assert.deepEqual(hatch(tool.style), ['horizontal', 200, '#0000ff', undefined]);
+  assert.equal(tool.style.fillOpacity, 0.5);
+  assert.deepEqual(hatch(tool.template![1]!.style), ['horizontal', 200, '#ff0000', undefined]);
+});
+
+test("a tool set hatch: Revu's own pattern without its stream, and a pattern that is not a Standard one", async () => {
+  // Named but with no readable stream: the Standard tile it names, at 100 %.
+  const named = item('Named', 'Bluebeam.PDF.Annotations.AnnotationSquare', '<</Subtype/Square/Rect[0 0 20 20]/C[0 0 0]/PatternName(Horizontal)/PatternColor[0 0 0]>>');
+  // A 12 pt tile with one 2 pt line 3 pt up from its bottom: drawn as it is, as its own pattern.
+  const stripe = `<ToolChestItem Version="1"><Name>Stripe</Name><Type>Bluebeam.PDF.Annotations.AnnotationSquare</Type><Raw>${hexZ('<</Subtype/Square/Rect[0 0 20 20]/C[0 0 0]/Pattern/BBObjPtr_S/PatternName(Stripe)/PatternColor[0 0 0]>>')}</Raw>${patternResource('S', '0 0 1 RG 2 w 0 3 m 12 3 l S', '1 0 0 1 0 0', 12)}<Index>1</Index></ToolChestItem>`;
+  const [a, b] = (await parseBtx(`<BluebeamRevuToolSet><Title>T</Title>${named}${stripe}</BluebeamRevuToolSet>`)).items;
+  assert.deepEqual([a!.style.hatch, a!.style.hatchScale, a!.style.hatchColor], ['horizontal', undefined, '#000000']);
+  assert.equal(b!.style.hatch, customHatchId('Bluebeam', 'Stripe'));
+  // Y up in the tile, y up in the unit cell: 3 of 12 is a quarter of the way up, across the cell.
+  assert.deepEqual(b!.style.hatchSpec, { scaleX: 1, scaleY: 1, size: 12, lineWidth: 2, elements: [{ type: 'line', x1: 0, y1: 0.25, x2: 1, y2: 0.25 }] });
 });
