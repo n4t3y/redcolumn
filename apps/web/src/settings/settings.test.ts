@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { DEFAULT_SCALE, formatArea, formatLength, SCALE_PRESETS } from '@nb/measure';
+import { DEFAULT_SCALE, formatArea, formatLength, formatVolume, SCALE_PRESETS } from '@nb/measure';
 
 // settings.ts reads localStorage when it loads: preferences saved before grid spacing followed the units.
 const store = new Map<string, string>([['nb.settings', JSON.stringify({ unitSystem: 'metric', gridSize: 0.25, gridUnit: 'in' })]]);
@@ -111,6 +111,22 @@ test("areas follow Preferences › Units › Area whatever unit the page's scale
   const feet = preset('1/8" = 1\'-0"');
   assert.match(formatArea(1, feet), / sf$/);
   settings.set({ areaUnit: 'm' });
+});
+
+test("volumes follow Preferences › Units › Volume whatever unit the page's scale or its measurements use", () => {
+  settings.set({ unitSystem: 'metric', lengthUnit: 'mm', areaUnit: 'm', volumeUnit: 'm' });
+  const base = { ...preset('1:100'), unit: 'mm' as const, precision: 2 };
+  // 1.5 m³ is 1,500,000,000 mm³: a scale saying mm³, or saying nothing beside mm lengths, still shows m³.
+  assert.equal(formatVolume(1.5, { ...base, volumeUnit: 'mm' }), '1.50 m³');
+  assert.equal(formatVolume(1.5, { ...base, areaUnit: 'mm' }), '1.50 m³');
+  // Bluebeam's own wording for mm³ does not name m³, so m³ is written the usual way.
+  assert.equal(formatVolume(1.5, { ...base, volumeUnit: 'mm', volumeLabel: { unit: 'mm', label: 'cu mm' } }), '1.50 m³');
+  // A change of preference applies at once: 1.5 m³ is 1,500,000 cm³.
+  settings.set({ volumeUnit: 'cm' });
+  assert.equal(formatVolume(1.5, base), '1,500,000.00 cm³');
+  // A page drawn in the other system keeps its own units (Preferences only offer this system's).
+  assert.match(formatVolume(1, preset('1/8" = 1\'-0"')), / cf$/);
+  settings.set({ volumeUnit: 'm' });
 });
 
 test('zoomToSearchResults defaults to true and parses from exported preferences', () => {
