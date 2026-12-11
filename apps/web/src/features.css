@@ -2600,6 +2600,13 @@
   background: rgba(20, 163, 154, 0.28);
 }
 
+/* More specific than the hover rule above, so an on toggle keeps its teal under the pointer
+   instead of fading to the off toggles' hover tint (the same problem as #574). Hover only
+   deepens it a little. */
+.status-toggle.on:hover:not(:disabled) {
+  background: rgba(20, 163, 154, 0.36);
+}
+
 .status-toggle:disabled {
   opacity: 0.45;
   cursor: default;
