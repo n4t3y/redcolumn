@@ -115,6 +115,47 @@ function Get-Stamp($json) {
 `;
 
 /**
+ * Excel's Application object, reached only through IDispatch. PowerShell binds it to the Office
+ * interop assembly's ApplicationClass and casts that to _Application for every call; on a PC whose
+ * Office type library registration is out of date (a leftover empty version key) the cast fails
+ * with TYPE_E_ELEMENTNOTFOUND: setting a property throws, and reading one (Workbooks) quietly gives
+ * nothing, so an open workbook was never found. The objects under it (workbooks, sheets, ranges)
+ * come back as plain COM objects and work as they are.
+ *
+ * Close-Excel closes an Excel the script started, and the workbook it opened there, and never fails
+ * the script: an error there would replace the script's answer. On that same PC Excel stays running
+ * after Quit, even once nothing refers to it, so the process Get-XlPid noted when the script started
+ * it is stopped if it has not gone within five seconds (it is only ever an Excel nobody can see, whose
+ * workbook is already saved or closed). Otherwise each sync of a closed workbook would leave one behind.
+ */
+const XL_LATE = String.raw`
+function Get-Xl($app, $name) { return ,([System.__ComObject].InvokeMember($name, [Reflection.BindingFlags]::GetProperty, $null, $app, $null)) }
+function Set-Xl($app, $name, $value) { [void][System.__ComObject].InvokeMember($name, [Reflection.BindingFlags]::SetProperty, $null, $app, @($value)) }
+function Get-XlPid($app) {
+  try {
+    Add-Type -Namespace RedcolumnXl -Name Win -MemberDefinition '[DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid);'
+    $id = [uint32]0
+    [void][RedcolumnXl.Win]::GetWindowThreadProcessId([IntPtr][long](Get-Xl $app 'Hwnd'), [ref]$id)
+    return [int]$id
+  } catch { return 0 }
+}
+function Close-Excel($app, $book, $id) {
+  $call = [Reflection.BindingFlags]::InvokeMethod
+  if ($book) { try { [void][System.__ComObject].InvokeMember('Close', $call, $null, $book, @($false)) } catch { } }
+  if ($app) {
+    try { [void][System.__ComObject].InvokeMember('Quit', $call, $null, $app, $null) } catch { }
+    try { [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($app) } catch { }
+  }
+  if ($id) {
+    try {
+      $p = Get-Process -Id $id -ErrorAction Stop
+      if ($p.ProcessName -eq 'EXCEL' -and -not $p.WaitForExit(5000)) { $p.Kill() }
+    } catch { }
+  }
+}
+`;
+
+/**
  * Reads the workbook's sheet (and the hidden sheet that records what was written) out of the open
  * workbook. Prints not-open, "error: <message>", or base64 of UTF-8 JSON: { stamp, sheets: [{ name, rows }] }.
  */
@@ -123,6 +164,7 @@ $ErrorActionPreference = 'Stop'
 $book = $null
 $result = 'not-open'
 ${GRID_FUNCTIONS}
+${XL_LATE}
 try {
   Add-Type -AssemblyName System.Web.Extensions
   $ser = New-Object System.Web.Script.Serialization.JavaScriptSerializer
@@ -131,11 +173,12 @@ try {
   $xl = $null
   try { $xl = [Runtime.InteropServices.Marshal]::GetActiveObject('Excel.Application') } catch { }
   if ($xl) {
-    foreach ($b in $xl.Workbooks) { if ([string]::Equals($b.FullName, $in['path'], [StringComparison]::OrdinalIgnoreCase)) { $book = $b; break } }
+    $books = Get-Xl $xl 'Workbooks'
+    foreach ($b in $books) { if ([string]::Equals($b.FullName, $in['path'], [StringComparison]::OrdinalIgnoreCase)) { $book = $b; break } }
     if (-not $book) {
       # A workbook in a OneDrive folder reports a web address as its FullName. Only those are matched by
       # file name, and only when one matches: a local workbook of the same name elsewhere is never touched.
-      $named = @($xl.Workbooks | Where-Object { $_.FullName -match '^https?://' -and [string]::Equals($_.Name, $in['name'], [StringComparison]::OrdinalIgnoreCase) })
+      $named = @($books | Where-Object { $_.FullName -match '^https?://' -and [string]::Equals($_.Name, $in['name'], [StringComparison]::OrdinalIgnoreCase) })
       if ($named.Count -eq 1) { $book = $named[0] }
     }
   }
@@ -162,7 +205,9 @@ Write-Output $result
 export const LIVE_SCRIPT = String.raw`
 $ErrorActionPreference = 'Stop'
 ${GRID_FUNCTIONS}
+${XL_LATE}
 $hidden = $null
+$hiddenPid = 0
 $book = $null
 $result = 'ok'
 # The shades as Excel's colour numbers (blue, green, red bytes): apps/web/src/sheetsync/xlsx.ts SHADE_RGB.
@@ -176,19 +221,21 @@ try {
   $xl = $null
   try { $xl = [Runtime.InteropServices.Marshal]::GetActiveObject('Excel.Application') } catch { }
   if ($xl) {
-    foreach ($b in $xl.Workbooks) { if ([string]::Equals($b.FullName, $in['path'], [StringComparison]::OrdinalIgnoreCase)) { $book = $b; break } }
+    $books = Get-Xl $xl 'Workbooks'
+    foreach ($b in $books) { if ([string]::Equals($b.FullName, $in['path'], [StringComparison]::OrdinalIgnoreCase)) { $book = $b; break } }
     if (-not $book) {
       # A workbook in a OneDrive folder reports a web address as its FullName. Only those are matched by
       # file name, and only when one matches: a local workbook of the same name elsewhere is never touched.
-      $named = @($xl.Workbooks | Where-Object { $_.FullName -match '^https?://' -and [string]::Equals($_.Name, $in['name'], [StringComparison]::OrdinalIgnoreCase) })
+      $named = @($books | Where-Object { $_.FullName -match '^https?://' -and [string]::Equals($_.Name, $in['name'], [StringComparison]::OrdinalIgnoreCase) })
       if ($named.Count -eq 1) { $book = $named[0] }
     }
   }
   if (-not $book -and $in['openIfClosed']) {
     $hidden = New-Object -ComObject Excel.Application
-    $hidden.Visible = $false
-    $hidden.DisplayAlerts = $false
-    $book = $hidden.Workbooks.Open($in['path'], 0, $false)
+    $hiddenPid = Get-XlPid $hidden
+    Set-Xl $hidden 'Visible' $false
+    Set-Xl $hidden 'DisplayAlerts' $false
+    $book = (Get-Xl $hidden 'Workbooks').Open($in['path'], 0, $false)
   }
   if (-not $book) { $result = 'not-open' }
   elseif ($book.ReadOnly) { $result = 'read-only' }
@@ -308,14 +355,25 @@ try {
   $m = $_.Exception.Message
   if ($m -match '0x8001010A|0x80010001') { $result = 'busy' } else { $result = 'error: ' + $m }
 } finally {
-  if ($hidden) {
-    if ($book) { try { $book.Close($false) } catch { } }
-    $hidden.Quit()
-    [void][Runtime.InteropServices.Marshal]::ReleaseComObject($hidden)
-  }
+  if ($hidden) { Close-Excel $hidden $book $hiddenPid }
 }
 Write-Output $result
 `;
+
+/**
+ * What PowerShell wrote to stderr, as its error lines. A script that fails writes them as CLIXML
+ * (`#< CLIXML <Objs ...><S S="Error">line_x000D__x000A_</S>...`), which nobody can read in a
+ * dialog; its progress records are dropped and the location lines (`At line:`, `+ ...`) left off.
+ * Anything else is returned trimmed.
+ */
+export function powerShellError(stderr: string): string {
+  const text = stderr.trim();
+  if (!text.startsWith('#< CLIXML')) return text;
+  const unxml = (t: string) => t.replace(/_x([0-9A-Fa-f]{4})_/g, (_, h: string) => String.fromCharCode(parseInt(h, 16))).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
+  const lines = [...text.matchAll(/<S S="Error">([\s\S]*?)<\/S>/g)].map((m) => unxml(m[1]!)).join('').split(/\r?\n/).map((l) => l.trim());
+  const end = lines.findIndex((l) => /^At (line|char):/.test(l) || l.startsWith('+ '));
+  return (end < 0 ? lines : lines.slice(0, end)).filter(Boolean).join(' ') || 'PowerShell could not run.';
+}
 
 /**
  * Runs a PowerShell script with `input` (base64 of its UTF-8) on stdin and returns what it printed.
@@ -340,7 +398,7 @@ export function runPowerShell(script: string, input: string, timeoutMs = 30_000)
     child.on('exit', (code) => {
       clearTimeout(timer);
       if (code === 0) resolve(out.trim());
-      else reject(new Error(err.trim() || 'PowerShell could not run.'));
+      else reject(new Error(powerShellError(err) || 'PowerShell could not run.'));
     });
     child.stdin.end(Buffer.from(input, 'utf8').toString('base64'));
   });
@@ -718,8 +776,10 @@ export function checkFill(value: unknown): FillRequest {
 export const FILL_SCRIPT = String.raw`
 $ErrorActionPreference = 'Stop'
 $xl = $null
+$xlPid = 0
 $book = $null
 $result = 'ok'
+${XL_LATE}
 function Put($ws, $row, $col, $cells) {
   $list = @($cells)
   if ($list.Count -eq 0) { return }
@@ -733,16 +793,17 @@ try {
   $ser.MaxJsonLength = [int]::MaxValue
   $in = $ser.DeserializeObject([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String([Console]::In.ReadToEnd().Trim())))
   try { $xl = New-Object -ComObject Excel.Application } catch { $xl = $null }
+  if ($xl) { $xlPid = Get-XlPid $xl }
   if (-not $xl) { $result = 'no-excel' }
   else {
-    $xl.Visible = $false
-    $xl.DisplayAlerts = $false
-    $xl.EnableEvents = $false
-    $xl.AskToUpdateLinks = $false
+    Set-Xl $xl 'Visible' $false
+    Set-Xl $xl 'DisplayAlerts' $false
+    Set-Xl $xl 'EnableEvents' $false
+    Set-Xl $xl 'AskToUpdateLinks' $false
     # msoAutomationSecurityForceDisable: no macro in the file runs.
-    try { $xl.AutomationSecurity = 3 } catch { }
+    try { Set-Xl $xl 'AutomationSecurity' 3 } catch { }
     # UpdateLinks 0: links to other workbooks are left as they are.
-    $book = $xl.Workbooks.Open($in['path'], 0, $false)
+    $book = (Get-Xl $xl 'Workbooks').Open($in['path'], 0, $false)
     $ws = $null
     foreach ($s in $book.Worksheets) { if ($s.Name -eq $in['sheet']) { $ws = $s; break } }
     if (-not $ws) { $result = 'no-sheet' }
@@ -832,11 +893,7 @@ try {
 } catch {
   $result = 'error: ' + $_.Exception.Message
 } finally {
-  if ($book) { try { $book.Close($false) } catch { } }
-  if ($xl) {
-    try { $xl.Quit() } catch { }
-    [void][Runtime.InteropServices.Marshal]::ReleaseComObject($xl)
-  }
+  if ($xl) { Close-Excel $xl $book $xlPid }
 }
 Write-Output $result
 `;
