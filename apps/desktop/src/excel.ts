@@ -123,18 +123,34 @@ function Get-Stamp($json) {
  * come back as plain COM objects and work as they are.
  *
  * Close-Excel closes an Excel the script started, and the workbook it opened there, and never fails
- * the script: an error there would replace the script's answer. An Excel started this way exits by
- * itself once nothing refers to it, so if Quit fails too, releasing it is enough.
+ * the script: an error there would replace the script's answer. On that same PC Excel stays running
+ * after Quit, even once nothing refers to it, so the process Get-XlPid noted when the script started
+ * it is stopped if it has not gone within five seconds (it is only ever an Excel nobody can see, whose
+ * workbook is already saved or closed). Otherwise each sync of a closed workbook would leave one behind.
  */
 const XL_LATE = String.raw`
 function Get-Xl($app, $name) { return ,([System.__ComObject].InvokeMember($name, [Reflection.BindingFlags]::GetProperty, $null, $app, $null)) }
 function Set-Xl($app, $name, $value) { [void][System.__ComObject].InvokeMember($name, [Reflection.BindingFlags]::SetProperty, $null, $app, @($value)) }
-function Close-Excel($app, $book) {
+function Get-XlPid($app) {
+  try {
+    Add-Type -Namespace RedcolumnXl -Name Win -MemberDefinition '[DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid);'
+    $id = [uint32]0
+    [void][RedcolumnXl.Win]::GetWindowThreadProcessId([IntPtr][long](Get-Xl $app 'Hwnd'), [ref]$id)
+    return [int]$id
+  } catch { return 0 }
+}
+function Close-Excel($app, $book, $id) {
   $call = [Reflection.BindingFlags]::InvokeMethod
   if ($book) { try { [void][System.__ComObject].InvokeMember('Close', $call, $null, $book, @($false)) } catch { } }
   if ($app) {
     try { [void][System.__ComObject].InvokeMember('Quit', $call, $null, $app, $null) } catch { }
     try { [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($app) } catch { }
+  }
+  if ($id) {
+    try {
+      $p = Get-Process -Id $id -ErrorAction Stop
+      if ($p.ProcessName -eq 'EXCEL' -and -not $p.WaitForExit(5000)) { $p.Kill() }
+    } catch { }
   }
 }
 `;
@@ -191,6 +207,7 @@ $ErrorActionPreference = 'Stop'
 ${GRID_FUNCTIONS}
 ${XL_LATE}
 $hidden = $null
+$hiddenPid = 0
 $book = $null
 $result = 'ok'
 # The shades as Excel's colour numbers (blue, green, red bytes): apps/web/src/sheetsync/xlsx.ts SHADE_RGB.
@@ -215,6 +232,7 @@ try {
   }
   if (-not $book -and $in['openIfClosed']) {
     $hidden = New-Object -ComObject Excel.Application
+    $hiddenPid = Get-XlPid $hidden
     Set-Xl $hidden 'Visible' $false
     Set-Xl $hidden 'DisplayAlerts' $false
     $book = (Get-Xl $hidden 'Workbooks').Open($in['path'], 0, $false)
@@ -337,7 +355,7 @@ try {
   $m = $_.Exception.Message
   if ($m -match '0x8001010A|0x80010001') { $result = 'busy' } else { $result = 'error: ' + $m }
 } finally {
-  if ($hidden) { Close-Excel $hidden $book }
+  if ($hidden) { Close-Excel $hidden $book $hiddenPid }
 }
 Write-Output $result
 `;
@@ -758,6 +776,7 @@ export function checkFill(value: unknown): FillRequest {
 export const FILL_SCRIPT = String.raw`
 $ErrorActionPreference = 'Stop'
 $xl = $null
+$xlPid = 0
 $book = $null
 $result = 'ok'
 ${XL_LATE}
@@ -774,6 +793,7 @@ try {
   $ser.MaxJsonLength = [int]::MaxValue
   $in = $ser.DeserializeObject([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String([Console]::In.ReadToEnd().Trim())))
   try { $xl = New-Object -ComObject Excel.Application } catch { $xl = $null }
+  if ($xl) { $xlPid = Get-XlPid $xl }
   if (-not $xl) { $result = 'no-excel' }
   else {
     Set-Xl $xl 'Visible' $false
@@ -873,7 +893,7 @@ try {
 } catch {
   $result = 'error: ' + $_.Exception.Message
 } finally {
-  if ($xl) { Close-Excel $xl $book }
+  if ($xl) { Close-Excel $xl $book $xlPid }
 }
 Write-Output $result
 `;

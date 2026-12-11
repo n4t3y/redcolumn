@@ -200,8 +200,21 @@ test('Excel\'s Application object is only reached through IDispatch, and closing
   }
   assert.ok(READ_SCRIPT.includes("$books = Get-Xl $xl 'Workbooks'") && LIVE_SCRIPT.includes("$books = Get-Xl $xl 'Workbooks'"));
   assert.ok(LIVE_SCRIPT.includes("$book = (Get-Xl $hidden 'Workbooks').Open($in['path'], 0, $false)"));
-  assert.ok(LIVE_SCRIPT.includes('} finally {\n  if ($hidden) { Close-Excel $hidden $book }\n}'));
-  assert.ok(FILL_SCRIPT.includes('} finally {\n  if ($xl) { Close-Excel $xl $book }\n}'));
+  assert.ok(LIVE_SCRIPT.includes('} finally {\n  if ($hidden) { Close-Excel $hidden $book $hiddenPid }\n}'));
+  assert.ok(FILL_SCRIPT.includes('} finally {\n  if ($xl) { Close-Excel $xl $book $xlPid }\n}'));
+});
+
+test('an Excel the script started is stopped when it is still running after Quit', () => {
+  // On a PC with a stale Office registration Excel stays running after Quit; each sync of a closed
+  // workbook would leave one more behind. Only the process the script started, and only an EXCEL.
+  assert.ok(LIVE_SCRIPT.includes('$hidden = New-Object -ComObject Excel.Application\n    $hiddenPid = Get-XlPid $hidden'));
+  assert.ok(FILL_SCRIPT.includes('if ($xl) { $xlPid = Get-XlPid $xl }'));
+  for (const script of [LIVE_SCRIPT, FILL_SCRIPT]) {
+    assert.ok(script.includes("[void][RedcolumnXl.Win]::GetWindowThreadProcessId([IntPtr][long](Get-Xl $app 'Hwnd'), [ref]$id)"));
+    assert.ok(script.includes("if ($p.ProcessName -eq 'EXCEL' -and -not $p.WaitForExit(5000)) { $p.Kill() }"));
+  }
+  // The read script never starts an Excel, so it never stops one.
+  assert.doesNotMatch(READ_SCRIPT, /Close-Excel \$|Get-XlPid \$|New-Object -ComObject/);
 });
 
 test('powerShellError keeps the message of a CLIXML error and drops progress and location lines', () => {
