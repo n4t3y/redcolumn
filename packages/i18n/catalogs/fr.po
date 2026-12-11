@@ -3227,6 +3227,10 @@ msgstr "Désactiver les épaisseurs de ligne"
 msgid "Document Properties…"
 msgstr "Propriétés du document…"
 
+#: apps/web/src/commands/appCommands.ts
+msgid "Downloads Page"
+msgstr ""
+
 #: apps/web/src/commands/appCommands.ts apps/web/src/components/PreferencesDialog.tsx apps/web/src/components/StatusBar.tsx
 msgid "Draw to Scale"
 msgstr "Dessiner à l’échelle"
@@ -3327,7 +3331,7 @@ msgstr "Géospatial…"
 msgid "Headers & Footers…"
 msgstr "En-têtes et pieds de page…"
 
-#: apps/web/src/commands/appCommands.ts apps/web/src/components/LibraryDialog.tsx apps/web/src/components/MenuBar.tsx apps/web/src/components/RevuMigrationDialog.tsx
+#: apps/web/src/commands/appCommands.ts apps/web/src/components/LibraryDialog.tsx apps/web/src/components/MenuBar.tsx apps/web/src/components/RevuMigrationDialog.tsx apps/web/src/components/Ribbon.tsx
 msgid "Help"
 msgstr "Aide"
 
@@ -3839,6 +3843,10 @@ msgstr "Vidéo…"
 #: apps/web/src/commands/appCommands.ts
 msgid "redcolumn Community"
 msgstr "Communauté redcolumn"
+
+#: apps/web/src/commands/appCommands.ts
+msgid "redcolumn Home Page"
+msgstr ""
 
 #: apps/web/src/components/AccessPrefs.tsx
 msgid "Access in use:"
@@ -5196,9 +5204,21 @@ msgstr "Ajouter un signet sous celui qui est sélectionné"
 msgid "Apply {name}"
 msgstr "Appliquer {name}"
 
+#: apps/web/src/components/BookmarksPanel.tsx apps/web/src/components/TextEditor.tsx
+msgid "B"
+msgstr "B"
+
+#: apps/web/src/components/BookmarksPanel.tsx apps/web/src/components/PropertiesPanel.tsx apps/web/src/components/RegisterDialogs.tsx apps/web/src/components/StampsDialog.tsx apps/web/src/components/ToolBar.tsx
+msgid "Bold"
+msgstr "Gras"
+
 #: apps/web/src/components/BookmarksPanel.tsx
 msgid "Bookmark template"
 msgstr "Modèle de signets"
+
+#: apps/web/src/components/BookmarksPanel.tsx
+msgid "Bookmark text color"
+msgstr ""
 
 #: apps/web/src/components/BookmarksPanel.tsx
 msgid "Bookmark title"
@@ -5213,8 +5233,16 @@ msgid "Clear bookmark filter"
 msgstr ""
 
 #: apps/web/src/components/BookmarksPanel.tsx
+msgid "Color"
+msgstr ""
+
+#: apps/web/src/components/BookmarksPanel.tsx
 msgid "Create a bookmark for every page from its page label"
 msgstr "Créer un signet pour chaque page à partir de son libellé de page"
+
+#: apps/web/src/components/BookmarksPanel.tsx
+msgid "Default color"
+msgstr ""
 
 #: apps/web/src/components/BookmarksPanel.tsx
 msgid "Delete the Place (links to it stop working)"
@@ -5248,9 +5276,17 @@ msgstr "À partir des libellés"
 msgid "From regions…"
 msgstr "À partir de zones…"
 
+#: apps/web/src/components/BookmarksPanel.tsx apps/web/src/components/TextEditor.tsx
+msgid "I"
+msgstr "I"
+
 #: apps/web/src/components/BookmarksPanel.tsx
 msgid "Import template…"
 msgstr "Importer un modèle…"
+
+#: apps/web/src/components/BookmarksPanel.tsx apps/web/src/components/PropertiesPanel.tsx apps/web/src/components/ToolBar.tsx
+msgid "Italic"
+msgstr "Italique"
 
 #: apps/web/src/components/BookmarksPanel.tsx apps/web/src/components/ColumnsDialog.tsx apps/web/src/components/LabelRegionsPanel.tsx apps/web/src/components/LineStylesDialog.tsx apps/web/src/components/ReorderList.tsx apps/web/src/components/SetsPanel.tsx apps/web/src/components/StampsDialog.tsx
 msgid "Move down"
@@ -14608,10 +14644,6 @@ msgstr "Arrière-plan"
 msgid "Blend mode"
 msgstr "Mode de fusion"
 
-#: apps/web/src/components/PropertiesPanel.tsx apps/web/src/components/RegisterDialogs.tsx apps/web/src/components/StampsDialog.tsx apps/web/src/components/ToolBar.tsx
-msgid "Bold"
-msgstr "Gras"
-
 #: apps/web/src/components/PropertiesPanel.tsx
 msgid "Bulge inward"
 msgstr "Bomber vers l’intérieur"
@@ -14783,10 +14815,6 @@ msgstr "La distance du texte le long de la ligne de cote à partir de son milieu
 #: apps/web/src/components/PropertiesPanel.tsx apps/web/src/components/ToolBar.tsx
 msgid "How the markup mixes with what is underneath it"
 msgstr "Comment le marquage se mélange à ce qui se trouve dessous"
-
-#: apps/web/src/components/PropertiesPanel.tsx apps/web/src/components/ToolBar.tsx
-msgid "Italic"
-msgstr "Italique"
 
 #: apps/web/src/components/PropertiesPanel.tsx apps/web/src/components/ToolBar.tsx
 msgid "Justified"
@@ -15913,6 +15941,10 @@ msgid "Add Step"
 msgstr "Ajouter une étape"
 
 #: apps/web/src/components/Ribbon.tsx
+msgid "App"
+msgstr ""
+
+#: apps/web/src/components/Ribbon.tsx
 msgid "Array"
 msgstr "Matrice"
 
@@ -16045,6 +16077,10 @@ msgid "Double-click to pin the ribbon open"
 msgstr "Double-cliquez pour épingler le ruban ouvert"
 
 #: apps/web/src/components/Ribbon.tsx
+msgid "Downloads"
+msgstr ""
+
+#: apps/web/src/components/Ribbon.tsx
 msgid "Drawing Standards"
 msgstr "Normes de dessin"
 
@@ -16063,6 +16099,10 @@ msgstr "Extraire"
 #: apps/web/src/components/Ribbon.tsx
 msgid "Front View"
 msgstr "Vue de face"
+
+#: apps/web/src/components/Ribbon.tsx
+msgid "Get Support"
+msgstr ""
 
 #: apps/web/src/components/Ribbon.tsx
 msgid "Headers & Stamps"
@@ -16111,6 +16151,10 @@ msgstr "Garder le ruban ouvert"
 #: apps/web/src/components/Ribbon.tsx apps/web/src/model3d/Issues.tsx
 msgid "Labels"
 msgstr "Étiquettes"
+
+#: apps/web/src/components/Ribbon.tsx
+msgid "Learn"
+msgstr ""
 
 #: apps/web/src/components/Ribbon.tsx
 msgid "Left View"
@@ -16199,6 +16243,14 @@ msgstr "Réduire la taille"
 #: apps/web/src/components/Ribbon.tsx
 msgid "Reference"
 msgstr "Référence"
+
+#: apps/web/src/components/Ribbon.tsx
+msgid "Report a Bug"
+msgstr ""
+
+#: apps/web/src/components/Ribbon.tsx
+msgid "Request a Feature"
+msgstr ""
 
 #: apps/web/src/components/Ribbon.tsx apps/web/src/components/TakeoffReview.tsx
 msgid "Review AI Takeoff"
@@ -16347,6 +16399,10 @@ msgstr "Unités et échelle"
 #: apps/web/src/components/Ribbon.tsx
 msgid "Views ▾"
 msgstr "Vues ▾"
+
+#: apps/web/src/components/Ribbon.tsx
+msgid "Website"
+msgstr ""
 
 #: apps/web/src/components/Ribbon.tsx
 msgid "{name} (library)"
@@ -19641,10 +19697,6 @@ msgid "Automatic text colour"
 msgstr "Couleur de texte automatique"
 
 #: apps/web/src/components/TextEditor.tsx
-msgid "B"
-msgstr "B"
-
-#: apps/web/src/components/TextEditor.tsx
 msgid "Bold (Ctrl+B)"
 msgstr "Gras (Ctrl+B)"
 
@@ -19663,10 +19715,6 @@ msgstr "Diminuer le niveau de liste"
 #: apps/web/src/components/TextEditor.tsx
 msgid "Decrease list level (Shift+Tab)"
 msgstr "Diminuer le niveau de liste (Maj+Tab)"
-
-#: apps/web/src/components/TextEditor.tsx
-msgid "I"
-msgstr "I"
 
 #: apps/web/src/components/TextEditor.tsx
 msgid "Increase list level"
