@@ -88,7 +88,8 @@ test('fillWorkbook never writes the client’s file, and leaves no copy that Exc
 });
 
 test('the fill script opens the file with macros, events and link updates off', () => {
-  assert.match(FILL_SCRIPT, /\$xl\.AutomationSecurity = 3/);
-  assert.match(FILL_SCRIPT, /\$xl\.EnableEvents = \$false/);
-  assert.match(FILL_SCRIPT, /Workbooks\.Open\(\$in\['path'\], 0, \$false\)/);
+  // Set through IDispatch (Set-Xl): see the late-binding test in excel.test.ts.
+  assert.ok(FILL_SCRIPT.includes("try { Set-Xl $xl 'AutomationSecurity' 3 } catch { }"));
+  assert.ok(FILL_SCRIPT.includes("Set-Xl $xl 'EnableEvents' $false"));
+  assert.ok(FILL_SCRIPT.includes("$book = (Get-Xl $xl 'Workbooks').Open($in['path'], 0, $false)"));
 });
