@@ -1,13 +1,17 @@
 import { MARKUP_LABELS, isMeasureKind, type Attachment, type Markup, type MarkupStyle, type MarkupType } from './model';
 import { COUNT_STYLE_FROM_PDF } from './countSymbol';
 import type { Dropped } from './diagnostics';
+import { toolSnapshot } from './toolSnapshot';
 import { mimeOf } from './import';
 import { removePredictor, rgbaToPngDataUrl, samplesToRgba } from './pdfExtras';
 import { importHatch, PATTERN_TILE, patternTileValue } from './bluebeamHatch';
 import { styleCapabilities } from './style';
 import type { StampContent } from './stamp';
 import { MAX_FONT_STRING, cssDeclaration, familyFromPdfName, findLengths, trimQuotesAndSpace, type FontFamily } from './fonts';
-import type { LineDash, LineEnding } from './style';
+import { blendModeOfPdf, effectiveBlendMode, type LineDash, type LineEnding } from './style';
+import { readLineStyle } from './lineStyle';
+import { userToPage } from './bluebeam';
+import { importToolParts, partMatrices } from './toolParts';
 
 /**
  * .btx tool sets. A .btx is XML: a <Title> and one <ToolChestItem> per tool, whose
@@ -30,6 +34,8 @@ export interface ToolChestItem {
   /** Our equivalent tool, or null when there is none yet (symbols, sounds, ...). */
   type: MarkupType | null;
   style: MarkupStyle;
+  /** The layer the tool's markups go on (Revu's /OC). */
+  layer?: string;
   /** The file's annotation class name (the ...Annotations.AnnotationSquare string in the .btx). */
   revuType: string;
   /** Drawn with our Cloud+ tool (a cloud with a callout) rather than as `type` alone. */
@@ -285,21 +291,32 @@ export async function parseBtx(xml: string, defaults: Defaults, fallbackTitle = 
     const parts: Part[] = [];
     for (const c of children) {
       const childDict = await rawDict(tag(c, 'Raw'));
-      parts.push({ type: toolType(tag(c, 'Type') ?? '', childDict), dict: childDict, x: Number(tag(c, 'X')) || 0, y: Number(tag(c, 'Y')) || 0 });
+      const childType = tag(c, 'Type') ?? '';
+      parts.push({ type: toolType(childType, childDict), revuType: childType, dict: childDict, x: Number(tag(c, 'X')) || 0, y: Number(tag(c, 'Y')) || 0 });
     }
     const seq = /<Sequence\b[^>]*>([\s\S]*?)<\/Sequence>/i.exec(body)?.[1];
     await notePatternTiles([dict, ...parts.map((p) => p.dict)], m[1]!);
     const sequence = seq && /true/i.test(tag(seq, 'Enabled') ?? '') ? { start: Number(tag(seq, 'Start')) || 1, increment: Number(tag(seq, 'Increment')) || 1 } : undefined;
     const subject = str(dict.Subj) || tag(body, 'Subject') || '';
-    const style = type ? toolStyle(type, dict, defaults) : { ...defaults.rect };
+    const resources = await loadResources(body);
     // Revu's Label and Comment columns. A measurement's /Contents is its reading, not a comment. A text
     // tool's is its words, shown as the comment; the markups it places keep them as their text.
     const markupLabel = type ? (str(dict.Label) ?? '').trim() : '';
     const comment = type && !isMeasureKind(type) ? (str(dict.Contents) ?? '').trim() : '';
     // A cloud with a callout child is Revu's Cloud+ (ours draws the callout itself).
     const cloudPlus = type === 'cloud' && (nm(dict.ITEx) === 'PolyText' || parts.some((c) => c.type === 'callout'));
-    const self: Part = { type, dict, x: Number(tag(body, 'X')) || 0, y: Number(tag(body, 'Y')) || 0 };
-    const grouped = type && !cloudPlus && parts.length ? groupTemplate(self, parts, style, defaults, sequence?.start) : undefined;
+    const self: Part = { type, revuType, dict, x: Number(tag(body, 'X')) || 0, y: Number(tag(body, 'Y')) || 0 };
+    // A text box, callout or typewriter tool with words in it places them, in its own box and look
+    // (Revu's Drawing mode places a copy): read as the same annotation from a PDF.
+    const words = !parts.length && (type === 'text' || type === 'typewriter' || type === 'callout') && !!str(dict.Contents).trim();
+    const filled = words ? await readParts([self], resources, defaults) : null;
+    const style = filled?.[0]?.type === type ? filled[0].style : type ? toolStyle(type, dict, defaults) : { ...defaults.rect };
+    // A group's parts as the same annotations read from a PDF (each with its own layer, subject,
+    // blend, curves, line style, measurement, ...); our own placement for what that reader cannot.
+    const read = type && !cloudPlus && parts.length ? await readParts([self, ...parts], resources, defaults, sequence?.start) : null;
+    const grouped = read ?? (type && !cloudPlus && parts.length ? groupTemplate(self, parts, style, defaults, sequence?.start) : undefined);
+    // Revu names a tool's layer in /OC.
+    const layer = type ? (str(dict.OC) ?? '').trim() : '';
     // Revu (2017 on) names tools with a generated id, e.g. QRGOYETREOFCJYJO: what the tool is says more.
     // CopyItem is the name Revu stores when a markup is copied into a set; the subject says what it is.
     const given = tag(body, 'Name') ?? '';
@@ -308,9 +325,9 @@ export async function parseBtx(xml: string, defaults: Defaults, fallbackTitle = 
     // placed copy is that tool and not an empty shape of the same type.
     const content =
       type && !grouped && (type === 'stamp' || type === 'image' || type === 'attachment')
-        ? await contentTemplate(type, dict, style, await loadResources(body), subject || named)
+        ? await contentTemplate(type, dict, style, resources, subject || named)
         : undefined;
-    const template = grouped ?? content;
+    const template = grouped ?? content ?? (filled?.length === 1 && filled[0]!.type === type ? filled : undefined);
     const modeTag = tag(body, 'Mode')?.trim().toLowerCase();
     const revuMode = modeTag === 'drawing' ? ('copy' as const) : modeTag === 'properties' ? ('style' as const) : undefined;
     const elements = (re: RegExp) => [...m[1]!.matchAll(re)].map((e) => `    ${e[0]}`).join('\r\n');
@@ -329,6 +346,7 @@ export async function parseBtx(xml: string, defaults: Defaults, fallbackTitle = 
       subject: subject || name,
       ...(markupLabel ? { markupLabel } : {}),
       ...(comment ? { comment } : {}),
+      ...(layer ? { layer } : {}),
       type,
       style,
       revuType,
@@ -411,6 +429,8 @@ async function rawDict(raw: string | null): Promise<PdfDict> {
 
 interface Part {
   type: MarkupType | null;
+  /** The annotation class, e.g. Bluebeam.PDF.Annotations.AnnotationArc. */
+  revuType: string;
   dict: PdfDict;
   /**
    * Revu's <X>/<Y> for the part: its /Rect's lower-left corner sits at (-x, -y) in a frame the
@@ -510,7 +530,56 @@ function groupTemplate(parent: Part, children: Part[], parentStyle: MarkupStyle,
   });
 }
 
+/** Parts whose markup places what the tool stores: a picture, a stamp's wording, a file. */
+const CONTENT = new Set<MarkupType>(['stamp', 'image', 'attachment']);
+
+/**
+ * A tool and its parts read as the PDF importer reads them (`importToolParts`), the parts of a
+ * group placed where Revu put them. A picture, stamp or file in a group is placed from the tool's
+ * resources. Null when any part cannot be read, so the tool falls back to our own mapping.
+ */
+async function readParts(parts: Part[], resources: Map<string, RawObj>, defaults: Defaults, number?: number): Promise<Markup[] | null> {
+  const read = importToolParts(parts, new Map([...resources].map(([id, o]) => [id, o.dict])));
+  const matrices = partMatrices(parts);
+  if (!read || !matrices) return null;
+  const out: Markup[] = [];
+  for (let i = 0; i < parts.length; i++) {
+    let found = read[i]!;
+    const p = parts[i]!;
+    // The importer has the picture, wording or file only from a PDF; a tool stores it in its resources.
+    if (p.type && CONTENT.has(p.type) && parts.length > 1) {
+      const placed = await contentTemplate(p.type, p.dict, toolStyle(p.type, p.dict, defaults), resources, str(p.dict.Subj));
+      const r = rectOf(p.dict);
+      if (!placed || !r) return null;
+      // Its box's top left, in the group's page space.
+      const [x, y] = userToPage(matrices[i]!)(Math.min(r[0], r[2]), Math.max(r[1], r[3]));
+      const subject = str(p.dict.Subj).trim();
+      const layer = str(p.dict.OC).trim();
+      found = placed.map((m) => ({
+        ...m,
+        points: m.points.map(([px, py]) => [px + x, py + y] as [number, number]),
+        ...(subject ? { subject } : {}),
+        ...(layer ? { layer } : {}),
+        createdAt: i,
+        modifiedAt: i,
+      }));
+    }
+    if (!found.length) return null;
+    out.push(...found);
+  }
+  if (parts.length > 1) {
+    for (const m of out) {
+      m.groupId = 'group';
+      // A sequence numbers the text that holds a number (or none yet); other text keeps its words.
+      if (number !== undefined && (m.type === 'text' || m.type === 'typewriter') && /^\s*\d*\s*$/.test(m.text ?? '')) m.text = String(number);
+    }
+  }
+  return out;
+}
+
 const str = (v: PdfValue | undefined) => (typeof v === 'string' ? v : '');
+/** A value with its names as plain strings (as `readLineStyle` takes them). */
+const plain = (v: PdfValue | undefined): never => (isName(v) ? v.name : Array.isArray(v) ? v.map(plain) : v) as never;
 const nm = (v: PdfValue | undefined) => (isName(v) ? v.name : '');
 const num = (v: PdfValue | undefined) => (typeof v === 'number' ? v : null);
 
@@ -532,7 +601,8 @@ export function toolType(revuType: string, d: PdfDict): MarkupType | null {
   if (/link|file/.test(t)) return null;
   if (/count/.test(t) || /Count/i.test(it)) return 'count';
   if (it === 'LineArrow') return 'arrow';
-  if (/angle/.test(t) || /Angle/i.test(it)) return 'angle';
+  // Revu's angle is PolyLineAngle; a RectangleSketchToScale is not one, though it ends in "angle".
+  if (/measureangle/.test(t) || /Angle$/.test(it)) return 'angle';
   if (/polylength/.test(t)) return 'polylength';
   if (/perimeter/.test(t)) return 'perimeter';
   if (/area/.test(t) || it === 'PolygonDimension') return 'area';
@@ -668,6 +738,10 @@ export function toolStyle(type: MarkupType, d: PdfDict, defaults: Defaults): Mar
   if (family) style.fontFamily = family;
   if (/bold/.test(font) || /font-weight:\s*bold/i.test(ds)) style.bold = true;
   if (/italic|oblique/.test(font) || /font-style:\s*italic/i.test(ds)) style.italic = true;
+  const blend = blendModeOfPdf(nm(d.BM));
+  if (blend && blend !== effectiveBlendMode({ type, style })) style.blendMode = blend;
+  const customLine = readLineStyle(plain(d.LineStyle), plain(d.LineStyleName));
+  if (customLine) style.lineStyle = customLine;
   if (type === 'count') {
     const shape = COUNT_STYLE_FROM_PDF[nm(d.CountStyle)];
     if (shape && shape !== 'circle') style.countShape = shape;
@@ -681,6 +755,8 @@ interface RawObj {
   dict: PdfDict;
   /** Stream bytes, inflated when the object says /FlateDecode. */
   bytes: Uint8Array;
+  /** Stream bytes as stored, still encoded. */
+  encoded: Uint8Array;
   /** Form and file streams as Latin-1; empty for images. */
   text: string;
 }
@@ -739,7 +815,8 @@ async function parseStreamObject(src: string): Promise<RawObj> {
   const end = dictEndAt(src);
   const parsed = end ? parsePdfObject(src.slice(0, end)) : {};
   const dict = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as PdfDict) : {};
-  let bytes = streamBytes(src, end, num(dict.Length));
+  const encoded = streamBytes(src, end, num(dict.Length));
+  let bytes = encoded;
   if (isFlate(dict) && bytes.length) {
     try {
       bytes = await inflate(bytes);
@@ -747,7 +824,7 @@ async function parseStreamObject(src: string): Promise<RawObj> {
       // Kept compressed; image and file reads then fail closed.
     }
   }
-  return { dict, bytes, text: nm(dict.Subtype) === 'Image' ? '' : latin1(bytes) };
+  return { dict, bytes, encoded, text: nm(dict.Subtype) === 'Image' ? '' : latin1(bytes) };
 }
 
 const ptrId = (v: PdfValue | undefined) => /^BBObjPtr_([A-Za-z0-9]+)$/.exec(nm(v))?.[1] ?? null;
@@ -1155,6 +1232,11 @@ async function contentTemplate(type: MarkupType, dict: PdfDict, style: MarkupSty
   if (type === 'image') {
     const direct = ptrId(dict.Image);
     const url = direct ? await imageUrl(resources, direct) : await appearanceUrl(dict, resources);
+    // A snapshot's form stays vector, as a Snapshot taken in the app does: sharp, and snapped to.
+    // The painted picture, when there is one, is what shows until the vector is drawn.
+    const form = direct ? null : ptrId(asDict(dict.AP)?.N);
+    const vector = form && nm(resources.get(form)?.dict.Subtype) === 'Form' ? await toolSnapshot(form, resources, ptrId, w, h) : null;
+    if (vector) return [{ ...base(), ...(url ? { image: url } : {}), vector }];
     if (!url) {
       // A snapshot whose forms we could not paint still places its largest embedded picture.
       let best: { id: string; n: number } | null = null;
