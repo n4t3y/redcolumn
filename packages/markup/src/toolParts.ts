@@ -1,7 +1,7 @@
 import { PdfName, PdfRefNum, nums, userToPage, type PageMatrix, type PdfDictValue, type PdfExtras, type PdfValue } from './bluebeam';
 import { importAnnotations, importableFromDict } from './import';
 import type { Markup } from './model';
-import type { PdfDict, PdfValue as ToolValue } from './toolchest';
+import { pdfColor, type PdfDict, type PdfValue as ToolValue } from './toolchest';
 
 /**
  * A Revu tool and its group's parts read the way the same annotations are read from a PDF
@@ -62,8 +62,15 @@ const LAYER_REFS = 1_000_000_000;
 /** Keys whose BBObjPtr_ value is one of the tool's resources the importer reads as a dictionary. */
 const RESOLVED = new Set(['Measure']);
 
+interface ValueContext {
+  resources: ReadonlyMap<string, PdfDict>;
+  layers: Map<string, number>;
+  /** Resources already converted, so many pointers to one cost no more than one. */
+  resolved: Map<string, PdfValue>;
+}
+
 /** A tool chest value as the importer's: names as PdfName, layer names and measurement pointers resolved. */
-function importValue(v: ToolValue, ctx: { resources: ReadonlyMap<string, PdfDict>; layers: Map<string, number> }, key: string | null, depth = 0): PdfValue {
+function importValue(v: ToolValue, ctx: ValueContext, key: string | null, depth = 0): PdfValue {
   if (depth > 32) return null;
   if (Array.isArray(v)) return v.map((x) => importValue(x, ctx, null, depth + 1));
   if (v === null || typeof v !== 'object') return v;
@@ -72,7 +79,15 @@ function importValue(v: ToolValue, ctx: { resources: ReadonlyMap<string, PdfDict
     const name = (v as { name: string }).name;
     const ptr = /^BBObjPtr_([A-Za-z0-9]+)$/.exec(name)?.[1];
     const target = ptr && key && RESOLVED.has(key) ? ctx.resources.get(ptr) : undefined;
-    return target ? importValue(target, ctx, null, depth + 1) : new PdfName(name);
+    if (!target) return new PdfName(name);
+    let found = ctx.resolved.get(ptr!);
+    if (found === undefined) {
+      // Pointers inside a resource are not followed: a resource that points back at itself would
+      // otherwise grow without limit.
+      found = importValue(target, { ...ctx, resources: new Map() }, null, depth + 1);
+      ctx.resolved.set(ptr!, found);
+    }
+    return found;
   }
   const out: Record<string, PdfValue> = {};
   for (const k of keys) out[k] = importValue((v as PdfDict)[k]!, ctx, k, depth + 1);
@@ -94,7 +109,7 @@ function importValue(v: ToolValue, ctx: { resources: ReadonlyMap<string, PdfDict
 export function importToolParts(parts: readonly ToolPart[], resources: ReadonlyMap<string, PdfDict>): Markup[][] | null {
   const matrices = partMatrices(parts);
   if (!matrices) return null;
-  const ctx = { resources, layers: new Map<string, number>() };
+  const ctx: ValueContext = { resources, layers: new Map(), resolved: new Map() };
   const raws = parts.map((p) => {
     const raw = importValue(p.dict, ctx, null) as Record<string, PdfValue>;
     // Revu's arc tool is a Circle of its own class; in a PDF it carries /IT /CircleArc.
@@ -110,6 +125,10 @@ export function importToolParts(parts: readonly ToolPart[], resources: ReadonlyM
     const extras: PdfExtras = { pages: [{ matrix, width: 0, height: 0, annots: [raw], objectNumbers: [0], viewports: [], spaces: [] }], ocgNames, columns: [], images: new Map() };
     const { markups } = importAnnotations(0, [importableFromDict(0, raw, userToPage(matrix) as (x: number, y: number) => [number, number])], () => null, extras);
     // (+ 0 turns the flip's -0 into 0.)
-    return markups.map(({ pdfAnnot: _link, id: _id, ...m }) => ({ ...m, points: m.points.map(([x, y]) => [x + 0, y + 0] as [number, number]), id: '', pageIndex: 0, author: '', createdAt: i, modifiedAt: i }) as Markup);
+    // A FreeText with /IC is a tool redcolumn wrote: its /C is the stroke and /IC the fill (an empty
+    // /IC, none). A PDF's FreeText has no /IC, and its /C is the background, which the importer read.
+    const ownText = (raw.Subtype as PdfName | undefined)?.name === 'FreeText' && Array.isArray(raw.IC);
+    const textStyle = ownText ? { stroke: pdfColor(raw.C as ToolValue) ?? '#000000', fill: pdfColor(raw.IC as ToolValue) } : null;
+    return markups.map(({ pdfAnnot: _link, id: _id, ...m }) => ({ ...m, ...(textStyle ? { style: { ...m.style, ...textStyle } } : {}), points: m.points.map(([x, y]) => [x + 0, y + 0] as [number, number]), id: '', pageIndex: 0, author: '', createdAt: i, modifiedAt: i }) as Markup);
   });
 }
