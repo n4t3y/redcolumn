@@ -12221,15 +12221,7 @@ msgid "Back Up…"
 msgstr "Sauvegarder…"
 
 #: apps/web/src/components/PreferencesDialog.tsx
-msgid "Bevel join"
-msgstr ""
-
-#: apps/web/src/components/PreferencesDialog.tsx
 msgid "Bring replies when pasting markups"
-msgstr ""
-
-#: apps/web/src/components/PreferencesDialog.tsx
-msgid "Flush end"
 msgstr ""
 
 #: apps/web/src/components/PreferencesDialog.tsx
@@ -12589,14 +12581,6 @@ msgid "Let an Embedding Application Set Document IDs and Turn Off Commands"
 msgstr "Laisser une application intégratrice définir les identifiants de document et désactiver des commandes"
 
 #: apps/web/src/components/PreferencesDialog.tsx
-msgid "Line End"
-msgstr ""
-
-#: apps/web/src/components/PreferencesDialog.tsx
-msgid "Line Join"
-msgstr ""
-
-#: apps/web/src/components/PreferencesDialog.tsx
 msgid "Lines, ends and intersections in the PDF (hold Alt to bypass)"
 msgstr "Lignes, extrémités et intersections du PDF (maintenez Alt pour ignorer)"
 
@@ -12643,10 +12627,6 @@ msgstr "Clic central"
 #: apps/web/src/components/PreferencesDialog.tsx
 msgid "Minutes"
 msgstr "Minutes"
-
-#: apps/web/src/components/PreferencesDialog.tsx
-msgid "Miter join"
-msgstr ""
 
 #: apps/web/src/components/PreferencesDialog.tsx
 msgid "Monochrome"
@@ -12969,14 +12949,6 @@ msgid "Rotation Input"
 msgstr "Saisie de la rotation"
 
 #: apps/web/src/components/PreferencesDialog.tsx
-msgid "Round end"
-msgstr ""
-
-#: apps/web/src/components/PreferencesDialog.tsx
-msgid "Round join"
-msgstr ""
-
-#: apps/web/src/components/PreferencesDialog.tsx
 msgid "Save Template As"
 msgstr "Enregistrer le modèle sous"
 
@@ -13191,10 +13163,6 @@ msgstr "Vitesse et sensations"
 #: apps/web/src/components/PreferencesDialog.tsx apps/web/src/components/Ribbon.tsx
 msgid "Spelling"
 msgstr "Orthographe"
-
-#: apps/web/src/components/PreferencesDialog.tsx
-msgid "Square end"
-msgstr ""
 
 #: apps/web/src/components/PreferencesDialog.tsx
 msgid "Square off a line or circle from the point being drawn from"

@@ -11,6 +11,7 @@ export {
   COUNT_SYMBOL_SIDES,
   countSymbolImageBox,
   countSymbolKey,
+  isCustomCount,
   documentCountSymbols,
   imageCountSymbol,
   MAX_COUNT_SYMBOL_SIDE,
@@ -23,7 +24,6 @@ export {
 } from './countSymbol';
 export { TYPE_INFO, type MarkupTypeInfo } from './types';
 export * from './style';
-export { DEFAULT_STROKE_ENDS, MITER_LIMIT, pdfLineCap, pdfLineJoin, setStrokeEnds, STROKE_CAPS, STROKE_JOINS, strokeEnds, strokeEndsOverhang, type LineCap, type LineJoin, type StrokeEnds } from './strokeEnds';
 export { lineArt, lineStyleFonts, lineStyleHasText, lineStyleReach, readLineStyle, styledParts, type ArtText, type CustomLine, type LineArt, type TextMeasure } from './lineStyle';
 export { documentLineStyles, parseBlx, setTitle, type LineSet } from './lineSet';
 export { DEFAULT_LINE_SETS } from './defaultLines';
@@ -44,7 +44,7 @@ export { planAdd, planFollowConnectors, planRemove, planUpdate, type AddContext,
 export type { Actor, AiReviewFacet, DocumentSetup, EditorContext, FileStepFacet, GeoFacet, ImportFacet, LinkFacet, MarkupDocument, PortalFacet, ReplyFacet, StitchFacet, TakeoffFacet, UndoResult, YjsFacet } from './document';
 export { OPEN_FIELDS, openPatch, ownMarkupsOnly, type EditRule } from './ownership';
 export { countMarkerOutline, flowShapeParts, hitTest, pointInPolygon, layoutText, markupSegments, markupShape, moved, circleBox, polarPoint, resizedBox, segmentPolar, TEXT_LINE_HEIGHT, textLineHeight, TEXT_PADDING, textPadding, translated, withSegment } from './geometry';
-export { applySpanStyle, baseTextStyle, hasSpans, layoutRuns, normalizeSpans, rangeHasFlag, runsWithin, shiftSpans, spansOf, styleRuns, toggleSpanFlag, type BaseTextStyle, type SpanFlag, type SpanStyle, type StyledMeasure, type TextRun, type TextSpan } from './textSpans';
+export { applySpanStyle, baseTextStyle, hasSpans, layoutRuns, lineSize, normalizeSpans, rangeHasFlag, runsWithin, shiftSpans, spansOf, styleRuns, toggleSpanFlag, type BaseTextStyle, type SpanFlag, type SpanStyle, type StyledMeasure, type TextRun, type TextSpan } from './textSpans';
 export { autoFormatList, backspaceList, continueList, layoutParagraphs, parseListItem, shiftList, toggleList, type ListItem, type ListKind, type TextEdit } from './textLists';
 export { arcPoints, circleThrough } from './arc';
 export { addBend, anchorOf, anchorsOf, canConnect, connectorLabel, CONNECTOR_STUB, editableRoute, elbowRoute, facingSides, FLOW_SHAPES, flowShapeLabel, gluedTo, manualRoute, moveSegment, nearestSide, relinkCopies, removeSegment, routeConnector, routeHandles, routeOf } from './flowchart';
@@ -141,7 +141,7 @@ export {
 } from './table';
 export { lineRects, markupLines, selectRange, selectWords, wordAt, type WordBox } from './textSelect';
 export { align, arrangeUnits, centerOnPage, distribute, flip, matchSize, insidePolygon, insideRect, multiplyOffsets, paintedStyle, restack, scaledAbout, shapeBounds, touchesPolygon, touchesRect, type Alignment, type Axis } from './arrange';
-export { BOX_OPPOSITE, dimensionText, drawMarkup, drawSelection, type LegendSource, handlePositions, labelHandles, labelMoveKnob, measurementLabel, segmentLabels, onImageLoad, notifyImagesChanged, setVectorPainter, type VectorPainter, rotateHandle, textBaselineOffset, textBlockShift, textBoxLines, type LineRun, type TextLine } from './render';
+export { BOX_OPPOSITE, dimensionText, drawMarkup, drawSelection, type LegendSource, handlePositions, labelHandles, labelMoveKnob, measurementLabel, segmentLabels, onImageLoad, notifyImagesChanged, setVectorPainter, type VectorPainter, rotateHandle, textBaselineOffset, textBlockShift, textBoxLines, textMeasurer, type LineRun, type TextLine } from './render';
 export { importAnnotations, type ImportableAnnotation, type ImportResult } from './import';
 export { markupDigest, unchangedSinceImport } from './digest';
 export { autoSizedPoints, canAutoSize, canRoundCorners, defaultCornerRadius, markupColours, recolouredStyle } from './edits';

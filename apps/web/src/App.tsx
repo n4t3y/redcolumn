@@ -7,7 +7,7 @@ import { createDesktopServerFetch, loadDesktopServerConfig, onDesktopServerChang
 import { useMemo, useCallback, useEffect, useReducer, useRef, useState, useSyncExternalStore, type DragEvent as ReactDragEvent, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { NEEDS_PASSWORD, PdfEngine, type OutlineItem, type PageOp, type PageRegion, type PdfDocument } from '@nb/pdf-core';
-import { IMPORT_VERSION, arrangeUnits, bytesToBase64, markupBounds, type VectorPicture, autoSizedPoints, pointInPolygon, canBeCountSymbol, canConnect, canOffset, bluebeamColumnId, markupDigest, canAutoSize, cropOf, canRoundCorners, cssFont, defaultCornerRadius, markupColours, recolouredStyle, shapeBounds, symbolFromMarkups } from '@nb/markup';
+import { IMPORT_VERSION, arrangeUnits, bytesToBase64, markupBounds, type VectorPicture, autoSizedPoints, pointInPolygon, canBeCountSymbol, canConnect, canOffset, bluebeamColumnId, markupDigest, canAutoSize, cropOf, canRoundCorners, defaultCornerRadius, markupColours, recolouredStyle, shapeBounds, symbolFromMarkups, textMeasurer } from '@nb/markup';
 import { deleteTableColumn, deleteTableRow, insertTableColumn, insertTableRow, MAX_TABLE_LINES, tableCellAt, tableOf, type PageClip, type Point, type TableEdit, viewportRectFromCorners } from '@nb/markup';
 import { actionTarget, turnedTo, boundsOf, isAiDraft, measureKindOf, cloudRadius, DEFAULT_STYLES, drawMarkup, ROTATABLE, canCloud, canExplode, canJoin, canReverse, flattenBookmarks, insertBookmark, nameBookmarksByPage, formStamp, refillStamp, resolveStamp, stampAspect, stampColor, withFieldValues, type Bookmark, type LinkAction, type StampDef, isImageType, isMeasureKind, isTextType, MARKUP_LABELS, MarkupStore, DEFAULT_STATUSES, measureProps, moved, pageAfter, planPageOps, scaleOfMarkup, translated, viewportAt, type ColumnSet, type Markup, type StoredLink, type StoredMatchLine, type StoredStitchGroup } from '@nb/markup';
 import { DEFAULT_SCALE, formatLatLon, formatMeasure, geoAt, measureValue, METERS_PER_UNIT, parseScaleText, quantityOf, regionCrs, SnapIndex, type MeasureKind, type Scale } from '@nb/measure';
@@ -161,6 +161,7 @@ import { VisualSearchPanel, type VisualSearchAction, type VisualSearchHit } from
 import { isToolGroupLocked, lockToolGroup } from './components/toolbarDockStore';
 import { MARKUP_GROUPS, MARKUP_TOOLS, MEASURE_GROUPS, MEASURE_TOOLS, ToolBar, toolShortcut, type ToolBarProps, type ToolEntry, type ToolGroup } from './components/ToolBar';
 import { Ribbon, ToolbarDisplayMenu } from './components/Ribbon';
+import { copyLayers, keepExtractedLayers, keepInsertedLayers } from './documents/importedLayers';
 import { buildCommands, type Command, type CommandActions } from './commands/appCommands';
 import { commandPolicy } from './commands/commandPolicy';
 import { comboOf, formatCombo, keyMap } from './commands/keys';
@@ -2608,7 +2609,16 @@ export function App() {
           }
           const [first, ...rest] = parts;
           if (!first) continue;
-          const combined = rest.length ? await ctl.engine.editPdf(first, rest.map((_, i) => ({ type: 'insert' as const, source: i, at: Number.MAX_SAFE_INTEGER })), rest) : first;
+          let combined = first;
+          if (rest.length) {
+            const ops = rest.map((_, i) => ({ type: 'insert' as const, source: i, at: Number.MAX_SAFE_INTEGER }));
+            // Copies for the layer lists: the engine takes the buffers it is given.
+            const others = rest.map((b) => b.slice(0));
+            const probe = await ctl.engine.open(first.slice(0));
+            const firstCount = probe.pages.length;
+            void probe.close();
+            combined = await keepInsertedLayers(await ctl.engine.editPdf(first, ops, rest), firstCount, ops, others);
+          }
           let handle: FileSystemFileHandle | undefined;
           let outputName = item.outputName;
           if (host?.stapler && item.outputFolder.kind !== 'tabs') {
@@ -3045,7 +3055,8 @@ export function App() {
           insertCounts.push(probe.pages.length);
           void probe.close();
         }
-        const edited = await ctl.engine.editPdf(await readFile(cur.file.hash), ops, inserts);
+        const others = inserts.map((b) => b.slice(0));
+        const edited = await keepInsertedLayers(await ctl.engine.editPdf(await readFile(cur.file.hash), ops, inserts), oldSizes.length, ops, others);
         const plan = planPageOps(oldSizes.length, ops, insertCounts);
         await swapDocument(
           cur,
@@ -3779,7 +3790,12 @@ export function App() {
                   reps.map((r) => r.incoming.page),
                 );
             }
-            for (const p of plan.add) bytes = await tools.appendPages(bytes, opened[p.source]!.bytes, [p.page]);
+            // Pages of one file are appended together, so its layers are listed once.
+            for (let from = 0, to = 0; from < plan.add.length; from = to) {
+              const { source } = plan.add[from]!;
+              while (to < plan.add.length && plan.add[to]!.source === source) to++;
+              bytes = await tools.appendPages(bytes, opened[source]!.bytes, plan.add.slice(from, to).map((p) => p.page));
+            }
             const replacedLabels = plan.replace.map((r) => labelOf(r.incoming));
             const note = `Before Slip Sheet: ${[...replacedLabels, ...plan.add.map(labelOf)].slice(0, 6).join(', ')}${plan.replace.length + plan.add.length > 6 ? '…' : ''}`;
             // The revision kept is the stored file, which has no markups in it. Comments left behind are
@@ -4474,7 +4490,9 @@ export function App() {
             const all = await PDFDocument.create();
             for (const bytes of printed) {
               const part = await PDFDocument.load(bytes, { ignoreEncryption: true });
-              for (const page of await all.copyPages(part, part.getPageIndices())) all.addPage(page);
+              const copies = await all.copyPages(part, part.getPageIndices());
+              for (const page of copies) all.addPage(page);
+              copyLayers(part, all, part.getPages().map((page, i) => [page, copies[i]!]));
             }
             printPdfBytes(await all.save());
           }
@@ -4816,7 +4834,8 @@ export function App() {
     if (!cur || !ctl) return;
     const job = startJob(`Extract · ${cur.file.name}`, PAGES_JOB);
     try {
-      const out = await ctl.engine.extractPages(await readFile(cur.file.hash), pages);
+      const whole = await readFile(cur.file.hash);
+      const out = await keepExtractedLayers(whole.slice(0), await ctl.engine.extractPages(whole, pages), pages);
       const label = pages.length === 1 ? `page ${pages[0]! + 1}` : `${pages.length} pages`;
       download(`${cur.file.name.replace(/\.pdf$/i, '')} (${label}).pdf`, new Blob([out], { type: 'application/pdf' }));
     } catch (err) {
@@ -8053,9 +8072,9 @@ export function App() {
     if (!g) return;
     const sized = ms.flatMap((m) => {
       if (m.locked || !store.mayEdit(m)) return [];
-      // As text boxes draw it: the font at its size in points.
-      g.font = cssFont(m.style, m.style.fontSize ?? 12);
-      const points = autoSizedPoints(m, (t) => g.measureText(t).width);
+      // As text boxes draw it.
+      const measure = textMeasurer(g, m.style);
+      const points = autoSizedPoints(m, (t) => measure(t, !!m.style.bold, !!m.style.italic));
       return points ? [{ id: m.id, points }] : [];
     });
     if (!sized.length) return;
@@ -8531,7 +8550,7 @@ export function App() {
         : []),
       ...(one && templateable(first) ? [{ label: msg('Save as Template…'), disabled: ro, onClick: () => void saveAsTemplate(first) }] : []),
       SEP,
-      { label: msg('Set as Default'), disabled: !one, onClick: () => c.tools.setDefaultStyle(first.type, first.style) },
+      { label: msg('Set as Default'), disabled: !one, onClick: () => c.tools.setDefaultFromMarkup(first) },
       {
         label: msg('Apply to Pages…'),
         disabled: ro || allLocked || pageCount < 2,
@@ -9157,7 +9176,8 @@ export function App() {
     if (!cur || !ctl || !pages.length || !hasFacet(cur.store, 'fileSteps')) return false;
     try {
       const clips = cur.store.copyPages(pages);
-      pageClipboard.current = { bytes: await ctl.engine.extractPages(await readFile(cur.file.hash), pages), clips };
+      const whole = await readFile(cur.file.hash);
+      pageClipboard.current = { bytes: await keepExtractedLayers(whole.slice(0), await ctl.engine.extractPages(whole, pages), pages), clips };
       setNotice(msg('{value} copied. Paste ({combo}) inserts {value2} after the selected page.', { value: pages.length === 1 ? msg('Page') : msg('{count} pages', { count: pages.length }), combo: formatCombo('Ctrl+V'), value2: pages.length === 1 ? msg('it') : msg('them') }));
       return true;
     } catch (err) {
@@ -11544,6 +11564,7 @@ export function App() {
           textType,
           textMarkupStyle: selectedText?.type === 'table' && toolsState.tableCells?.id === selectedText.id ? (activeTools?.selectedCellStyle() ?? selectedText.style) : selectedText?.style,
           enabled: !!activeOpen && !activeReadOnly,
+          pageScale: activeOpen?.store.scaleFor(pageIndex) ?? null,
           // Units & Scale shows while measuring: a measure tool is active, or measurements are selected.
           unitsScale:
             activeOpen && hasFacet(activeOpen.store, 'setup') && (MEASURE_TOOLS.some((t) => t.tool === toolsState.tool) || selectedMarkups.some((m) => isMeasureKind(m.type)))
