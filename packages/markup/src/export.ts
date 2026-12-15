@@ -2,7 +2,7 @@ import { PDFArray, PDFBool, PDFContext, PDFDict, PDFDocument, PDFEmbeddedPage, P
 
 // pdf-lib does not export its literal dictionary type; recover it from a non-overloaded signature.
 type LiteralObject = NonNullable<Parameters<PDFContext['flateStream']>[1]>;
-import { areaLabelOf, areaUnitOf, DEFAULT_SCALE, expandArcs, METERS_PER_UNIT, volumeLabelOf, volumeUnitOf, type GeoRegion, type Scale } from '@nb/measure';
+import { areaLabelOf, areaUnitOf, DEFAULT_SCALE, expandArcs, formatScaleNumber, METERS_PER_UNIT, scaleParts, volumeLabelOf, volumeUnitOf, type GeoRegion, type Scale } from '@nb/measure';
 import { countMarkerOutline, flatten, hasDots, markupShape, strokeEnds, type PathCmd } from './geometry';
 import { COUNT_STYLE_FROM_PDF, COUNT_STYLE_TO_PDF, COUNT_SYMBOL_REF, countSymbolImageBox, countSymbolKey, type CountSymbol } from './countSymbol';
 import { connectorLabel } from './flowchart';
@@ -468,7 +468,7 @@ function measureDict(scale: Scale): LiteralObject {
   return {
     Type: 'Measure',
     Subtype: 'RL',
-    R: PDFString.of(scale.label),
+    R: PDFString.of(revuScaleText(scale)),
     X: [format(scale.unit, unitsPerPoint)],
     // A separate vertical scale: /Y gives the units per point up the page when it is not /X's.
     ...(separateY ? { Y: [format(scale.unit, scale.yMetersPerPoint! / METERS_PER_UNIT[scale.unit])] } : {}),
@@ -480,6 +480,17 @@ function measureDict(scale: Scale): LiteralObject {
     // Revu does not take the page as scaled, asks for a scale, and recalculates our measurements.
     TargetUnitConversion: PAPER_POINT_M / METERS_PER_UNIT[scale.unit],
   };
+}
+
+/**
+ * The scale as Revu writes /R: paper = real, with units ("1 mm = 100 mm", "1 cm = 1 m"). Revu reads
+ * the page's scale from it; a label like "1:100" or "Calibrated" leaves the page unscaled there.
+ * A label already in that form (the imperial presets, `1/4" = 1'-0"`) is kept.
+ */
+function revuScaleText(scale: Scale): string {
+  if (scale.label.includes('=')) return scale.label;
+  const p = scaleParts(scale);
+  return `${formatScaleNumber(p.paper)} ${p.paperUnit} = ${formatScaleNumber(p.real)} ${p.realUnit}`;
 }
 
 /** One PDF point of paper, in metres. */
