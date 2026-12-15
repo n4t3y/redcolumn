@@ -42,3 +42,32 @@ git log --no-merges --format='%H%x09%s' "$old..$new" | head -n "$MAX" |
 [ "$count" -le "$MAX" ] || echo "- … and $((count - MAX)) more"
 echo
 echo "All of them: ${url}/compare/${old:0:12}...${new:0:12}"
+
+# The sync only spots a change the main project took in as the same code. One it built its own way
+# shows up here instead: its new commits touch the same files as one of this fork's open changes.
+# Translation catalogs are left out: nearly every change edits them.
+main_files=$(git diff --name-only "$old" "$new" | grep -v '^packages/i18n/catalogs/' | sort -u || true)
+repo="${GH_REPO:-${GITHUB_REPOSITORY:-}}"
+overlaps=""
+for ref in $(git for-each-ref --format='%(refname:strip=2)' 'refs/remotes/origin/change/'); do
+  shared=$(comm -12 <(echo "$main_files") <(git diff --name-only "origin/master...${ref}" | sort -u) | grep -v '^$' || true)
+  [ -n "$shared" ] || continue
+  branch=${ref#origin/} n=$(echo "$ref" | sed -nE 's#^origin/change/([0-9]+)-.*#\1#p')
+  title=""
+  if [ -n "$n" ] && [ -n "$repo" ]; then
+    issue=$(gh api "repos/${repo}/issues/${n}" --jq '[.state, .title] | @tsv' 2>/dev/null || true)
+    # A closed issue is fork-only, superseded or folded into another change: not listed.
+    [ "${issue%%$'\t'*}" != closed ] || continue
+    title=${issue#*$'\t'}
+  fi
+  label="${n:+#${n} }${title:-${branch}}"
+  overlaps="${overlaps}- ${label}: $(echo "$shared" | head -n 5 | sed 's/.*/`&`/' | paste -sd, - | sed 's/,/, /g')$( [ "$(echo "$shared" | wc -l)" -le 5 ] || echo ", …")
+"
+done
+if [ -n "$overlaps" ]; then
+  echo
+  echo "**May overlap your changes:** these new commits edit the same files as:"
+  printf '%s' "$overlaps"
+  echo
+  echo "Usually that is unrelated work nearby, but check whether the main project now does the same thing itself; if it does, drop this fork's change (FORK.md, *To drop a change*)."
+fi

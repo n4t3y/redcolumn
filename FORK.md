@@ -86,7 +86,10 @@ release notes follow below it.
 The **Fork build** that follows publishes a new release, so your installed app updates even though
 you changed nothing. Its release notes list the main project's commits under **From the main
 project**, and the build comments on the open **Main project updates** issue (label `main-update`),
-mentioning you, so GitHub notifies you by email or in the app. A build with only your own changes
+mentioning you, so GitHub notifies you by email or in the app. The comment also says which of your
+changes the main project now has: those the sync retired (nothing to do), those it merged in another
+form (choose which version to keep), and your open changes whose files its new commits edit (check
+whether it now does the same thing; if so, drop yours as below). A build with only your own changes
 says nothing there. Unsubscribe from that issue to stop the notices.
 
 If a merge conflicts, it is skipped, never forced, and everything else is still synced. An issue

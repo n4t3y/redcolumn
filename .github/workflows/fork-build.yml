@@ -208,6 +208,7 @@ jobs:
           prev=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 1 --json tagName --jq '.[0].tagName // ""')
           : > "$RUNNER_TEMP/main-changes.md"
           if [ -n "$prev" ] && git rev-parse --verify --quiet "refs/tags/$prev" > /dev/null; then
+            gh api "repos/$GITHUB_REPOSITORY/releases/tags/$prev" --jq .created_at > "$RUNNER_TEMP/prev-release-date" || true
             bash "$GITHUB_WORKSPACE/.github/fork/main-changes.sh" "$prev" "$sha" > "$RUNNER_TEMP/main-changes.md" ||
               { echo "::warning::Could not list the main project's changes since $prev"; : > "$RUNNER_TEMP/main-changes.md"; }
           fi
@@ -236,6 +237,7 @@ jobs:
       # A build that takes in the main project's changes (rather than only this fork's own) is
       # reported on the open issue labelled main-update, mentioning the fork's owner, so GitHub
       # notifies them: their installed redcolumn custom is about to update without a change of theirs.
+      # The report also says which of this fork's changes the main project now has, or may have.
       - name: Report main project changes
         if: steps.check.outputs.skip != 'true'
         env:
@@ -250,6 +252,13 @@ jobs:
             echo "@$OWNER [redcolumn custom $DISPLAY]($RELEASE_URL) is out because the main project changed. Your installed app updates to it the next time it starts."
             echo
             cat "$RUNNER_TEMP/main-changes.md"
+            # This fork's changes the main project now has (the sync that started this build retired
+            # them) or has in another form (a person chooses which version to keep).
+            if [ -s "$RUNNER_TEMP/prev-release-date" ]; then
+              echo
+              bash .github/fork/upstreamed.sh "$(cat "$RUNNER_TEMP/prev-release-date")" ||
+                echo "_Could not check which of this fork's changes the main project now has._"
+            fi
           } > "$RUNNER_TEMP/main-update.md"
           number=$(gh issue list --label main-update --state open --limit 1 --json number --jq '.[0].number // ""' || true)
           if [ -n "$number" ]; then
