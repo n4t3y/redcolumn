@@ -203,6 +203,14 @@ jobs:
           set -euo pipefail
           exec > >(tee "$RUNNER_TEMP/publish.log") 2>&1
           sha=$(git rev-parse HEAD)
+          # What the main project changed since the previous release (empty if nothing): for the
+          # notes, and for the "Main project updates" issue (next step).
+          prev=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 1 --json tagName --jq '.[0].tagName // ""')
+          : > "$RUNNER_TEMP/main-changes.md"
+          if [ -n "$prev" ] && git rev-parse --verify --quiet "refs/tags/$prev" > /dev/null; then
+            bash "$GITHUB_WORKSPACE/.github/fork/main-changes.sh" "$prev" "$sha" > "$RUNNER_TEMP/main-changes.md" ||
+              { echo "::warning::Could not list the main project's changes since $prev"; : > "$RUNNER_TEMP/main-changes.md"; }
+          fi
           ls -la
           cat latest.yml
           # latest.yml must describe this build, or the updater would offer the wrong version.
@@ -213,11 +221,43 @@ jobs:
             echo "**Changes in this fork** (open fork-change issues):"
             gh issue list --repo "$GITHUB_REPOSITORY" --label fork-change --state open --limit 50 --json number,title --jq '.[] | "- #\(.number) \(.title)"'
             echo
+            if [ -s "$RUNNER_TEMP/main-changes.md" ]; then
+              echo "**From the main project** (new since the previous release):"
+              echo
+              cat "$RUNNER_TEMP/main-changes.md"
+              echo
+            fi
             echo "The installed redcolumn custom updates itself to this release. To install it fresh, download redcolumn-custom-Setup.exe below."
           } > "$RUNNER_TEMP/notes.md"
           gh release create "v$VERSION" redcolumn-custom-Setup.exe redcolumn-custom-Setup.exe.blockmap latest.yml \
             --repo "$GITHUB_REPOSITORY" --target "$sha" \
             --title "redcolumn custom $DISPLAY (${sha:0:12})" --notes-file "$RUNNER_TEMP/notes.md"
+
+      # A build that takes in the main project's changes (rather than only this fork's own) is
+      # reported on the open issue labelled main-update, mentioning the fork's owner, so GitHub
+      # notifies them: their installed redcolumn custom is about to update without a change of theirs.
+      - name: Report main project changes
+        if: steps.check.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DISPLAY: ${{ steps.version.outputs.display }}
+          OWNER: ${{ github.repository_owner }}
+          RELEASE_URL: ${{ github.server_url }}/${{ github.repository }}/releases/tag/v${{ steps.version.outputs.version }}
+        shell: bash
+        run: |
+          [ -s "$RUNNER_TEMP/main-changes.md" ] || { echo "Nothing new from the main project in this build."; exit 0; }
+          {
+            echo "@$OWNER [redcolumn custom $DISPLAY]($RELEASE_URL) is out because the main project changed. Your installed app updates to it the next time it starts."
+            echo
+            cat "$RUNNER_TEMP/main-changes.md"
+          } > "$RUNNER_TEMP/main-update.md"
+          number=$(gh issue list --label main-update --state open --limit 1 --json number --jq '.[0].number // ""' || true)
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --body-file "$RUNNER_TEMP/main-update.md"
+          else
+            gh label create main-update --color 0E8A16 --description "Builds that take in the main project's changes" --force || true
+            gh issue create --title "Main project updates" --label main-update --body-file "$RUNNER_TEMP/main-update.md"
+          fi
 
       # Keep the newest five releases: the updater only needs the latest.
       - name: Remove old releases

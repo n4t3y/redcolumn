@@ -83,6 +83,12 @@ release notes follow below it.
 3. It retires any change the main project now has (see below).
 4. It merges `master` and every remaining `change/*` branch into `custom`.
 
+The **Fork build** that follows publishes a new release, so your installed app updates even though
+you changed nothing. Its release notes list the main project's commits under **From the main
+project**, and the build comments on the open **Main project updates** issue (label `main-update`),
+mentioning you, so GitHub notifies you by email or in the app. A build with only your own changes
+says nothing there. Unsubscribe from that issue to stop the notices.
+
 If a merge conflicts, it is skipped, never forced, and everything else is still synced. An issue
 labelled **sync-conflict** names the branch, the files and the commands to fix it. After you push
 the fix, the next sync closes that issue.
@@ -145,6 +151,7 @@ every time it changes.)
 | `ready-for-upstream` | The change is ready to send to the main project. |
 | `sync-conflict` | Opened by the sync when a merge needs a person. |
 | `upstreamed` | The main project has the change (set by the sync, which also closes the issue). |
+| `main-update` | The issue where each build that takes in the main project's changes is reported. |
 
 ## One-time setup
 
