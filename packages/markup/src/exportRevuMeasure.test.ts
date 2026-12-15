@@ -97,3 +97,33 @@ test("polylengths and angles carry Revu's /MeasurementTypes too", async () => {
   assert.equal(n(it('PolyLineDimension'), 'MeasurementTypes'), 130);
   assert.equal(n(it('PolyLineAngle'), 'MeasurementTypes'), 1152);
 });
+
+test("diameters, radii, perimeters, polylengths and angles keep their value in Revu: a caption (/Cap, /DS) and Revu's /MeasurementTypes", async () => {
+  const doc = await PDFDocument.create();
+  doc.addPage([612, 792]);
+  const bytes = await exportWithAnnotations((await doc.save()).buffer as ArrayBuffer, [
+    measure('dia', 'diameter', [[100, 500], [200, 500]]),
+    // Centre, a point on the circle 50 pt away.
+    measure('rad', 'radius', [[350, 500], [400, 500]]),
+    measure('per', 'perimeter', [[100, 600], [200, 600], [200, 700], [100, 700]]),
+    measure('pl', 'polylength', [[300, 600], [400, 600], [400, 700]], { style: { ...DEFAULT_STYLES.polylength, showLabel: false } }),
+    measure('ang', 'angle', [[450, 600], [500, 600], [500, 650]]),
+  ], { scaleFor: () => scale, pageScales: { 0: scale } });
+  await assertValidPdf(bytes);
+  const out = await PDFDocument.load(bytes);
+  const annots = out.getPage(0).node.Annots()!.asArray().map((r) => out.context.lookup(r, PDFDict));
+  const it = (name: string) => annots.find((a) => a.lookup(PDFName.of('IT'))?.toString() === `/${name}`)!;
+  const [dia, rad, per, pl, ang] = ['CircleDimension', 'PolygonRadius', 'PolygonDimension', 'PolyLineDimension', 'PolyLineAngle'].map(it) as PDFDict[];
+  // Without /Cap, Revu redraws them with their caption off.
+  for (const a of [dia!, rad!, per!, ang!]) {
+    assert.equal(a.get(PDFName.of('Cap'))?.toString(), 'true');
+    assert.match(text(a.lookup(PDFName.of('DS'))), /font: Helvetica \d+pt/);
+  }
+  // A label hidden here stays hidden there.
+  assert.equal(pl!.get(PDFName.of('Cap'))?.toString(), 'false');
+  // As Revu writes its own: 384 for a diameter, 130 for a radius (as for a length).
+  assert.equal(n(dia!, 'MeasurementTypes'), 384);
+  assert.equal(n(rad!, 'MeasurementTypes'), 130);
+  // Our perimeter is a polygon, which Revu would take for an area if it said 130, so it says nothing.
+  assert.equal(per!.get(PDFName.of('MeasurementTypes')), undefined);
+});

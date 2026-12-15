@@ -496,8 +496,11 @@ function revuScaleText(scale: Scale): string {
 /** One PDF point of paper, in metres. */
 const PAPER_POINT_M = 0.0254 / 72;
 
-/** Bluebeam's /MeasurementTypes for the measurements it recalculates (counts write their own). */
-const REVU_MEASUREMENT_TYPES: Partial<Record<MarkupType, number>> = { length: 130, area: 129, volume: 132 };
+/**
+ * Bluebeam's /MeasurementTypes, as it writes them on its own measurements (counts write their own).
+ * A perimeter is left out: Revu's is a polyline (130), ours a polygon, which it would read as an area.
+ */
+const REVU_MEASUREMENT_TYPES: Partial<Record<MarkupType, number>> = { length: 130, polylength: 130, area: 129, volume: 132, radius: 130, diameter: 384, angle: 1152 };
 
 /**
  * A measurement's caption as Bluebeam keeps it: /Cap shows the value, /DS its font and colour. When
@@ -508,8 +511,6 @@ function revuCaption(m: Markup): LiteralObject {
   return { Cap: m.style.showLabel !== false, DS: pdfText(`font: Helvetica ${fmt(size)}pt; text-align:center; color:${textColor(m.style).toUpperCase()}`) };
 }
 
-/** Bluebeam's /MeasurementTypes for an angle (as it writes its own). */
-const REVU_ANGLE_TYPE = 1152;
 
 /** A volume's depth as Bluebeam keeps it (/Depth in /DepthUnit, here the scale's length unit), so Revu recalculates it right. */
 function revuDepth(m: Markup, scale: Scale): LiteralObject {
@@ -1431,7 +1432,9 @@ function annotationDict(ctx: Ctx, source: Markup): PDFDict {
         Vertices: flat(curved(false)),
         Measure: measureDict(ctx.scale),
         // Revu tells a polylength from a perimeter by its rise and drop.
-        ...(m.type === 'polylength' ? { IT: 'PolyLineDimension', LE: le, RiseDrop: 0, MeasurementTypes: REVU_MEASUREMENT_TYPES.length! } : { IT: 'PolyLineAngle', MeasurementTypes: REVU_ANGLE_TYPE }),
+        ...(m.type === 'polylength' ? { IT: 'PolyLineDimension', LE: le, RiseDrop: 0 } : { IT: 'PolyLineAngle' }),
+        MeasurementTypes: REVU_MEASUREMENT_TYPES[m.type]!,
+        ...revuCaption(m),
       };
       break;
     case 'area':
@@ -1443,7 +1446,8 @@ function annotationDict(ctx: Ctx, source: Markup): PDFDict {
         Vertices: flat(curved(true)),
         IT: m.type === 'volume' ? 'PolygonVolume' : 'PolygonDimension',
         Measure: measureDict(ctx.scale),
-        ...(REVU_MEASUREMENT_TYPES[m.type] ? { MeasurementTypes: REVU_MEASUREMENT_TYPES[m.type], ...revuCaption(m) } : {}),
+        ...(REVU_MEASUREMENT_TYPES[m.type] ? { MeasurementTypes: REVU_MEASUREMENT_TYPES[m.type] } : {}),
+        ...revuCaption(m),
         ...revuDepth(m, ctx.scale),
         // Cutouts as Bluebeam records them, so it measures them too.
         ...(holes.length ? { Cutouts: holes.map((h) => flat(h.map((p) => apply(matrix, p)))) } : {}),
@@ -1464,14 +1468,14 @@ function annotationDict(ctx: Ctx, source: Markup): PDFDict {
       break;
     case 'diameter':
       // Other tools see the circle; ours come back as the measurement from NBData.
-      specific = { Subtype: 'Circle', RD: rd, Measure: measureDict(ctx.scale), IT: 'CircleDimension' };
+      specific = { Subtype: 'Circle', RD: rd, Measure: measureDict(ctx.scale), IT: 'CircleDimension', MeasurementTypes: REVU_MEASUREMENT_TYPES.diameter!, ...revuCaption(m) };
       break;
     case 'radius': {
       // Bluebeam's radius is a three-vertex polygon: a point on the circle, the centre, the arc's end
       // (the same point again for a whole circle). Its handles sit on those, not on a box.
       const [centre, edge, end] = user as [Point, Point, Point | undefined];
       const arcEnd = end ?? edge;
-      specific = { Subtype: 'Polygon', Vertices: flat([edge, centre, arcEnd]), IT: 'PolygonRadius', Measure: measureDict(ctx.scale) };
+      specific = { Subtype: 'Polygon', Vertices: flat([edge, centre, arcEnd]), IT: 'PolygonRadius', Measure: measureDict(ctx.scale), MeasurementTypes: REVU_MEASUREMENT_TYPES.radius!, ...revuCaption(m) };
       break;
     }
     case 'arcLength':
