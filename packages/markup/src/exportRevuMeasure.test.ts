@@ -71,3 +71,13 @@ test('measurements say whether Revu shows their value (/Cap) and in what font an
   assert.match(ds, /text-align:center/);
   assert.match(ds, /color:#DC2626/);
 });
+
+test("the scale's /R is written as Revu writes it, paper = real with units, and reads back as the same scale", async () => {
+  const { vp, length } = await saved();
+  // 1:100: one millimetre of paper is 100 mm in the real world.
+  assert.equal(text(vp.lookup(PDFName.of('R'))), '1 mm = 100 mm');
+  assert.equal(text(length.lookup(PDFName.of('Measure'), PDFDict).lookup(PDFName.of('R'))), '1 mm = 100 mm');
+  const { scaleFromMeasure } = await import('./bluebeam.ts');
+  const back = scaleFromMeasure({ R: '1 mm = 100 mm', X: [{ U: 'mm', C: 35.27777777777778 }] })!;
+  assert.equal(back.label, '1:100');
+});
