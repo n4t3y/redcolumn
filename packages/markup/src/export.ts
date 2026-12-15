@@ -508,6 +508,9 @@ function revuCaption(m: Markup): LiteralObject {
   return { Cap: m.style.showLabel !== false, DS: pdfText(`font: Helvetica ${fmt(size)}pt; text-align:center; color:${textColor(m.style).toUpperCase()}`) };
 }
 
+/** Bluebeam's /MeasurementTypes for an angle (as it writes its own). */
+const REVU_ANGLE_TYPE = 1152;
+
 /** A volume's depth as Bluebeam keeps it (/Depth in /DepthUnit, here the scale's length unit), so Revu recalculates it right. */
 function revuDepth(m: Markup, scale: Scale): LiteralObject {
   if (m.type !== 'volume' || !(m.depth && m.depth > 0)) return {};
@@ -1428,7 +1431,7 @@ function annotationDict(ctx: Ctx, source: Markup): PDFDict {
         Vertices: flat(curved(false)),
         Measure: measureDict(ctx.scale),
         // Revu tells a polylength from a perimeter by its rise and drop.
-        ...(m.type === 'polylength' ? { IT: 'PolyLineDimension', LE: le, RiseDrop: 0 } : { IT: 'PolyLineAngle' }),
+        ...(m.type === 'polylength' ? { IT: 'PolyLineDimension', LE: le, RiseDrop: 0, MeasurementTypes: REVU_MEASUREMENT_TYPES.length! } : { IT: 'PolyLineAngle', MeasurementTypes: REVU_ANGLE_TYPE }),
       };
       break;
     case 'area':

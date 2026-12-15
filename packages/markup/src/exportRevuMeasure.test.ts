@@ -81,3 +81,19 @@ test("the scale's /R is written as Revu writes it, paper = real with units, and 
   const back = scaleFromMeasure({ R: '1 mm = 100 mm', X: [{ U: 'mm', C: 35.27777777777778 }] })!;
   assert.equal(back.label, '1:100');
 });
+
+test("polylengths and angles carry Revu's /MeasurementTypes too", async () => {
+  const doc = await PDFDocument.create();
+  doc.addPage([612, 792]);
+  const bytes = await exportWithAnnotations((await doc.save()).buffer as ArrayBuffer, [
+    measure('pl', 'polylength', [[100, 100], [200, 100], [200, 200]]),
+    measure('ang', 'angle', [[300, 100], [350, 100], [350, 150]]),
+  ], { scaleFor: () => scale, pageScales: { 0: scale } });
+  await assertValidPdf(bytes);
+  const out = await PDFDocument.load(bytes);
+  const annots = out.getPage(0).node.Annots()!.asArray().map((r) => out.context.lookup(r, PDFDict));
+  const it = (name: string) => annots.find((a) => a.lookup(PDFName.of('IT'))?.toString() === `/${name}`)!;
+  // As Revu writes its own: 130 for a polylength (as for a length), 1152 for an angle.
+  assert.equal(n(it('PolyLineDimension'), 'MeasurementTypes'), 130);
+  assert.equal(n(it('PolyLineAngle'), 'MeasurementTypes'), 1152);
+});
