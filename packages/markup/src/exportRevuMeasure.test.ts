@@ -1,0 +1,73 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber, PDFString, PDFHexString } from 'pdf-lib';
+import type { Scale } from '@nb/measure';
+import { exportWithAnnotations } from './export.ts';
+import { DEFAULT_STYLES, type Markup, type MarkupType, type Point } from './model.ts';
+import { assertValidPdf } from '../test/qpdf.ts';
+
+// 1:100 with lengths in mm: one point of paper (0.0254 / 72 m) is 100 × that in the real world.
+const POINT_M = 0.0254 / 72;
+const scale: Scale = { metersPerPoint: POINT_M * 100, unit: 'mm', areaUnit: 'm', volumeUnit: 'm', feetInches: false, precision: 0, label: '1:100' };
+
+const measure = (id: string, type: MarkupType, points: Point[], extra: Partial<Markup> = {}): Markup => ({
+  id, type, pageIndex: 0, points, style: { ...DEFAULT_STYLES[type] }, status: 'none', author: 'Tester', createdAt: 1, modifiedAt: 1, ...extra,
+});
+
+async function saved() {
+  const doc = await PDFDocument.create();
+  doc.addPage([612, 792]);
+  const square: Point[] = [[100, 100], [200, 100], [200, 200], [100, 200]];
+  const bytes = await exportWithAnnotations((await doc.save()).buffer as ArrayBuffer, [
+    measure('len', 'length', [[100, 300], [200, 300]], { style: { ...DEFAULT_STYLES.length, fontSize: 9, stroke: '#dc2626' } }),
+    measure('quiet', 'length', [[100, 400], [200, 400]], { style: { ...DEFAULT_STYLES.length, showLabel: false } }),
+    measure('area', 'area', square),
+    measure('vol', 'volume', square.map(([x, y]) => [x + 200, y] as Point), { depth: 2.4 }),
+  ], { scaleFor: () => scale, pageScales: { 0: scale } });
+  await assertValidPdf(bytes);
+  const out = await PDFDocument.load(bytes);
+  const page = out.getPage(0);
+  const annots = page.node.Annots()!.asArray().map((r) => out.context.lookup(r, PDFDict));
+  const byIt = (it: string, k = 0) => annots.filter((a) => a.lookup(PDFName.of('IT'))?.toString() === `/${it}`)[k]!;
+  const vp = page.node.lookup(PDFName.of('VP'), PDFArray).lookup(0, PDFDict).lookup(PDFName.of('Measure'), PDFDict);
+  return { vp, length: byIt('LineDimension'), quiet: byIt('LineDimension', 1), area: byIt('PolygonDimension'), volume: byIt('PolygonVolume') };
+}
+
+const n = (d: PDFDict, key: string) => d.lookup(PDFName.of(key), PDFNumber).asNumber();
+const text = (v: unknown) => (v instanceof PDFString || v instanceof PDFHexString ? v.decodeText() : String(v));
+
+test("the page scale and every measurement's /Measure say how long a point of paper is, as Revu's do", async () => {
+  const { vp, length, area, volume } = await saved();
+  // /X is in mm: a point of paper is 0.0254 / 72 m = 0.35277… mm.
+  for (const m of [vp, ...[length, area, volume].map((a) => a.lookup(PDFName.of('Measure'), PDFDict))]) {
+    assert.ok(Math.abs(n(m, 'TargetUnitConversion') - POINT_M / 0.001) < 1e-9);
+    // And /X over it is the drawing's ratio, 100.
+    const x = n(m.lookup(PDFName.of('X'), PDFArray).lookup(0, PDFDict), 'C');
+    assert.ok(Math.abs(x / n(m, 'TargetUnitConversion') - 100) < 1e-6);
+  }
+});
+
+test("lengths, areas and volumes carry Revu's /MeasurementTypes, and a volume its depth for Revu to recalculate with", async () => {
+  const { length, area, volume } = await saved();
+  assert.equal(n(length, 'MeasurementTypes'), 130);
+  assert.equal(n(area, 'MeasurementTypes'), 129);
+  assert.equal(n(volume, 'MeasurementTypes'), 132);
+  // 2.4 m in the scale's length unit (mm) is 2400, with that unit's number format.
+  assert.ok(Math.abs(n(volume, 'Depth') - 2400) < 1e-9);
+  const unit = volume.lookup(PDFName.of('DepthUnit'), PDFArray).lookup(0, PDFDict);
+  assert.equal(text(unit.lookup(PDFName.of('U'))), 'mm');
+  // Areas without a depth write none.
+  assert.equal(area.get(PDFName.of('Depth')), undefined);
+});
+
+test('measurements say whether Revu shows their value (/Cap) and in what font and colour (/DS)', async () => {
+  const { length, quiet, area, volume } = await saved();
+  for (const a of [length, area, volume]) assert.equal(a.get(PDFName.of('Cap'))?.toString(), 'true');
+  // A label hidden here stays hidden there.
+  assert.equal(quiet.get(PDFName.of('Cap'))?.toString(), 'false');
+  // The length's own label: 9 pt, its colour.
+  const ds = text(length.lookup(PDFName.of('DS')));
+  assert.match(ds, /font: Helvetica 9pt/);
+  assert.match(ds, /text-align:center/);
+  assert.match(ds, /color:#DC2626/);
+});
