@@ -39,7 +39,7 @@ Changing the units rewords the page's scale in the new units. The real size of e
 
 ## Scales in saved PDFs
 
-A saved PDF records each page's scale the way Bluebeam® Revu® does, so Revu treats the page as already scaled and doesn't ask for a scale. Lengths, areas and volumes are saved with their label settings, and volumes with their depth, so their values stay right when Revu recalculates them.
+A saved PDF records each page's scale the way Bluebeam® Revu® does, so Revu treats the page as already scaled and doesn't ask for a scale. Measurements (lengths, polylengths, perimeters, areas, volumes, diameters, radii and angles) are saved with their label settings, and volumes with their depth, so their values stay right when Revu recalculates them.
 
 ## Other ways
 
