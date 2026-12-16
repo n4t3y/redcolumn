@@ -338,6 +338,42 @@ ${item('Blank', 'Bluebeam.PDF.Annotations.AnnotationFreeText', '<</Subtype/FreeT
   assert.equal(blank!.template, undefined);
 });
 
+test("a single shape saved in Revu's Drawing mode places that shape; in Properties mode it draws a new one", async () => {
+  const tool = (name: string, type: string, dict: string, mode: string) =>
+    `<ToolChestItem Version="1"><Name>${name}</Name><Type>Bluebeam.PDF.Annotations.${type}</Type><Raw>${hexZ(dict)}</Raw><Index>0</Index><Mode>${mode}</Mode></ToolChestItem>`;
+  const triangle = '<</Subtype/Polygon/Vertices[0 0 20 0 10 20]/Rect[0 0 20 20]/C[0 0 1]>>';
+  const arrow = '<</Subtype/PolyLine/Vertices[0 10 30 10 30 0]/Rect[0 0 30 10]/C[1 0 0]>>';
+  // Revu's Perimeter: an open polyline's length (/IT /PolyLineDimension), as a PDF reads it.
+  const run = '<</Subtype/PolyLine/IT/PolyLineDimension/Vertices[0 0 40 0]/Rect[0 0 40 4]/C[0 0 0]>>';
+  const set = (mode: string) =>
+    parseBtx(`<BluebeamRevuToolSet><Title>T</Title>${tool('Triangle', 'AnnotationPolygon', triangle, mode)}${tool('Arrow', 'AnnotationPolyline', arrow, mode)}${tool('Run', 'AnnotationMeasurePerimeter', run, mode)}</BluebeamRevuToolSet>`);
+  const drawing = (await set('drawing')).items;
+  assert.deepEqual(drawing.map((t) => [t.type, t.mode, t.template?.map((m) => m.type)]), [['polygon', 'copy', ['polygon']], ['polyline', 'copy', ['polyline']], ['perimeter', 'copy', ['polylength']]]);
+  // On the page, y down from the top of each /Rect: the triangle's (0 0) (20 0) (10 20) with its top
+  // at y 20 are (0 20) (20 20) (10 0); the polyline's top is y 10.
+  assert.deepEqual(drawing[0]!.template![0]!.points, [[0, 20], [20, 20], [10, 0]]);
+  assert.deepEqual(drawing[1]!.template![0]!.points, [[0, 0], [30, 0], [30, 10]]);
+  assert.deepEqual(drawing[2]!.template![0]!.points, [[0, 4], [40, 4]]);
+  assert.deepEqual(drawing.map((t) => t.template![0]!.style.stroke), ['#0000ff', '#ff0000', '#000000']);
+  const properties = (await set('properties')).items;
+  assert.deepEqual(properties.map((t) => [t.type, t.mode, t.template]), [['polygon', undefined, undefined], ['polyline', undefined, undefined], ['perimeter', undefined, undefined]]);
+});
+
+test('a curved single polygon in Drawing mode keeps its curves', async () => {
+  // Revu's /Curves: per curved vertex, its index, the handle before it and the handle after it. A
+  // triangle (0 10) (40 10) (20 30) whose bottom side bows down: vertex 0's after handle (10 0) and
+  // vertex 1's before handle (30 0); their other handles sit on the vertices, so those sides stay
+  // straight lines.
+  const bowed = '<</Subtype/Polygon/Vertices[0 10 40 10 20 30]/Curves[0 0 10 10 0 1 30 0 40 10]/Rect[0 0 40 30]/C[0 0 0]>>';
+  const xml = `<BluebeamRevuToolSet><Title>T</Title><ToolChestItem Version="1"><Name>Bowed</Name><Type>Bluebeam.PDF.Annotations.AnnotationPolygon</Type><Raw>${hexZ(bowed)}</Raw><Index>0</Index><Mode>drawing</Mode></ToolChestItem></BluebeamRevuToolSet>`;
+  const [shape] = (await parseBtx(xml)).items[0]!.template!;
+  assert.equal(shape!.type, 'polygon');
+  // Page y is 30 - y: the vertices are (0 20) (40 20) (20 0), and the bottom side's handles (10 0)
+  // and (30 0) are (10 30) and (30 30).
+  assert.deepEqual(shape!.points, [[0, 20], [40, 20], [20, 0]]);
+  assert.deepEqual(shape!.curves?.[0], [[10, 30], [30, 30]]);
+});
+
 test('a measurement resource that points back at itself is resolved once, not expanded without end', async () => {
   // Five dictionaries in the resource, each pointing back at it: followed to the depth limit that
   // is millions of copies from a file of a few hundred bytes.
