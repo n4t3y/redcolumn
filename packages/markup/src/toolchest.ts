@@ -306,10 +306,13 @@ export async function parseBtx(xml: string, defaults: Defaults, fallbackTitle = 
     // A cloud with a callout child is Revu's Cloud+ (ours draws the callout itself).
     const cloudPlus = type === 'cloud' && (nm(dict.ITEx) === 'PolyText' || parts.some((c) => c.type === 'callout'));
     const self: Part = { type, revuType, dict, x: Number(tag(body, 'X')) || 0, y: Number(tag(body, 'Y')) || 0 };
-    // A text box, callout or typewriter tool with words in it places them, in its own box and look
-    // (Revu's Drawing mode places a copy): read as the same annotation from a PDF.
-    const words = !parts.length && (type === 'text' || type === 'typewriter' || type === 'callout') && !!str(dict.Contents).trim();
-    const filled = words ? await readParts([self], resources, defaults) : null;
+    // Revu's Drawing mode places a copy of the tool's own markup. A single shape in that mode, and a
+    // text box, callout or typewriter tool with words in it (placed in its own box and look, whatever
+    // the mode), are read as the same annotation from a PDF.
+    const modeTag = tag(body, 'Mode')?.trim().toLowerCase();
+    const textual = type === 'text' || type === 'typewriter' || type === 'callout';
+    const single = !parts.length && !!type && !cloudPlus && !CONTENT.has(type) && (textual ? !!str(dict.Contents).trim() : modeTag === 'drawing');
+    const filled = single ? await readParts([self], resources, defaults) : null;
     const style = filled?.[0]?.type === type ? filled[0].style : type ? toolStyle(type, dict, defaults) : { ...defaults.rect };
     // A group's parts as the same annotations read from a PDF (each with its own layer, subject,
     // blend, curves, line style, measurement, ...); our own placement for what that reader cannot.
@@ -327,8 +330,9 @@ export async function parseBtx(xml: string, defaults: Defaults, fallbackTitle = 
       type && !grouped && (type === 'stamp' || type === 'image' || type === 'attachment')
         ? await contentTemplate(type, dict, style, resources, subject || named)
         : undefined;
-    const template = grouped ?? content ?? (filled?.length === 1 && filled[0]!.type === type ? filled : undefined);
-    const modeTag = tag(body, 'Mode')?.trim().toLowerCase();
+    // A single shape places what the PDF reader makes of it, which can name it otherwise (Revu's
+    // MeasurePerimeter tool is an open polyline's length there, as it is in a group).
+    const template = grouped ?? content ?? (filled?.length === 1 && (filled[0]!.type === type || !textual) ? filled : undefined);
     const revuMode = modeTag === 'drawing' ? ('copy' as const) : modeTag === 'properties' ? ('style' as const) : undefined;
     const elements = (re: RegExp) => [...m[1]!.matchAll(re)].map((e) => `    ${e[0]}`).join('\r\n');
     const label = cloudPlus ? 'Cloud+' : template && sequence ? 'Numbered ' + MARKUP_LABELS[type!] : type ? MARKUP_LABELS[type] : '';
