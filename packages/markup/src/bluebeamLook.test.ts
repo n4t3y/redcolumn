@@ -321,6 +321,61 @@ test('a plain PolyLine with Bluebeam /Curves imports exact cubic curves, handles
   assert.deepEqual(shifted.curves![0]![1], [210, 155]);
 });
 
+test("a curved polygon or polyline is saved with Bluebeam's /Curves, so Bluebeam keeps the curves when it redraws it", async () => {
+  const blank = await PDFDocument.create();
+  blank.addPage([400, 400]);
+  const base = { pageIndex: 0, status: 'none' as const, author: 'Pat', createdAt: 0, modifiedAt: 0 };
+  // A triangle whose first side bows down the page, its handles (110 210) and (130 210).
+  const bowed: Markup = { ...base, id: 'bowed', type: 'polygon', points: [[100, 200], [140, 200], [120, 180]], curves: [[[110, 210], [130, 210]], null, null], style: { stroke: '#000000', fill: null, width: 1, opacity: 1 } };
+  // A half circle as a drawn arc: bulge 1 over a 20 pt chord.
+  const half: Markup = { ...base, id: 'half', type: 'polyline', points: [[50, 100], [70, 100]], bulges: [1], style: { stroke: '#000000', fill: null, width: 1, opacity: 1 } };
+  const straight: Markup = { ...base, id: 'straight', type: 'polygon', points: [[200, 200], [240, 200], [220, 180]], style: { stroke: '#000000', fill: null, width: 1, opacity: 1 } };
+  const out = await exportWithAnnotations((await blank.save()).slice().buffer as ArrayBuffer, [bowed, half, straight]);
+  assertValidPdf(out, 'curves');
+  const [a, b, c] = (await annotations(out)).map(({ d }) => d);
+  // PDF y is 400 - y. The corners stay the vertices; vertex 0's handle after it and vertex 1's
+  // before it are the bowed side's (110 210) and (130 210): (110 190) and (130 190). Each entry is
+  // the vertex's index, its handle before and its handle after; the other handle sits on the vertex.
+  assert.deepEqual(numbersOf(a!, 'Vertices'), [100, 200, 140, 200, 120, 220]);
+  assert.deepEqual(numbersOf(a!, 'Curves'), [0, 100, 200, 110, 190, 1, 130, 190, 140, 200]);
+  // A half circle of radius 10 as one cubic: handles 4/3 · tan(45°) · 10 = 40/3 out from each end,
+  // across the chord, both on the same side.
+  assert.deepEqual(numbersOf(b!, 'Vertices'), [50, 300, 70, 300]);
+  const [i0, bx0, by0, ax0, ay0, i1, bx1, by1, ax1, ay1] = numbersOf(b!, 'Curves');
+  assert.deepEqual([i0, bx0, by0, i1, ax1, ay1], [0, 50, 300, 1, 70, 300]);
+  assert.deepEqual([ax0, bx1], [50, 70]);
+  assert.ok(Math.abs(Math.abs(ay0! - 300) - 40 / 3) < 1e-6 && Math.abs(ay0! - by1!) < 1e-6);
+  assert.equal(c!.get(key('Curves')), undefined);
+
+  // Read back by a reader without our NBData, the curves come from /Curves alone.
+  const stripped = await PDFDocument.load(out);
+  for (const ref of stripped.getPage(0).node.Annots()!.asArray()) stripped.context.lookup(ref, PDFDict).delete(key('NBData'));
+  const [back] = (await open(await stripped.save())).markups;
+  assert.deepEqual(back!.points, bowed.points);
+  assert.deepEqual(back!.curves?.[0], bowed.curves![0]);
+  // The straight sides: none, or handles on their own ends (a straight line either way).
+  for (const i of [1, 2]) {
+    const c = back!.curves?.[i];
+    assert.ok(!c || (c[0][0] === back!.points[i]![0] && c[0][1] === back!.points[i]![1] && c[1][0] === back!.points[(i + 1) % 3]![0] && c[1][1] === back!.points[(i + 1) % 3]![1]), `side ${i} is straight`);
+  }
+});
+
+test('a curved shape saved before /Curves were written gets them once edited; unchanged, it is written back exactly', async () => {
+  // As an earlier redcolumn saved it: the corners, no /Curves, the curves in our NBData only.
+  const saved: Markup = { id: 'old', type: 'polygon', pageIndex: 0, points: [[100, 200], [140, 200], [120, 180]], curves: [[[110, 210], [130, 210]], null, null], style: { stroke: '#000000', fill: null, width: 1, opacity: 1 }, status: 'none', author: 'Pat', createdAt: 0, modifiedAt: 0 };
+  const bytes = await pdfWith(() => [{ rect: [99, 179, 141, 221], dict: { Subtype: 'Polygon', C: [0, 0, 0], Vertices: [100, 200, 140, 200, 120, 220], NBData: text(JSON.stringify(saved)), NM: text('OLDCURVE') } }]);
+  const opened = await open(bytes);
+  const [m] = opened.markups;
+  assert.deepEqual(m!.curves, saved.curves);
+  // Unchanged: the same dictionary, still without /Curves.
+  const kept = await annotations(await save(bytes, opened.imported, [m!]));
+  assert.deepEqual(kept.map(({ d }) => d.toString()), (await annotations(bytes)).map(({ d }) => d.toString()));
+  // Moved 10 right: the corners and the handles move, and /Curves is written.
+  const edited = await annotations(await save(bytes, opened.imported, [{ ...m!, ...mapGeometry(m!, ([x, y]) => [x + 10, y]) }]));
+  assert.equal(edited.length, 1);
+  assert.deepEqual(numbersOf(edited[0]!.d, 'Curves'), [0, 110, 200, 120, 190, 1, 140, 190, 150, 200]);
+});
+
 test('triangle count marker is an equilateral triangle centred on its bounding box', () => {
   const pts = countMarkerOutline('triangle', 100, 100, 10);
   const xs = pts.map((p) => p[0]);

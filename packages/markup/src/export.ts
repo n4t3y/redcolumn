@@ -14,7 +14,7 @@ import { legendLayout, legendRows, legendSymbol } from './legend';
 import { tableCells, tableCellText, tableSummary } from './table';
 import { stampLayout, stampTick } from './stamp';
 import { TYPE_INFO } from './types';
-import { boundsOf, contentBox, expandCurves, isImageType, isMeasureKind, isTextType, markerSize, markupBounds, markupLabel, MITER_LIMIT, rotatePoint, rotationCentre, threadReplies, type CubicCurve, type Markup, type MarkupStyle, type MarkupType, type Point, type Reply, type StatusChange } from './model';
+import { boundsOf, bulgeToCubic, contentBox, expandCurves, isImageType, isMeasureKind, isTextType, markerSize, markupBounds, markupLabel, MITER_LIMIT, rotatePoint, rotationCentre, threadReplies, type CubicCurve, type Markup, type MarkupStyle, type MarkupType, type Point, type Reply, type StatusChange } from './model';
 import { baseTextStyle, spansOf, styleRuns } from './textSpans';
 import { brokenAroundLabels, dimensionText, labelBox, lineGap, measurementLabel, segmentLabels, textBaselineOffset, textBoxLines } from './render';
 import { hatchDraw, resolveHatch, type HatchDraw } from './hatches';
@@ -1244,6 +1244,18 @@ function annotationDict(ctx: Ctx, source: Markup): PDFDict {
       : m.bulges?.some(Boolean)
         ? expandArcs(m.points, m.bulges, closed).map((p) => apply(matrix, p))
         : user;
+  // A curved path as Bluebeam stores it: the corners in /Vertices and each curve's Bézier handles in
+  // /Curves. Bluebeam redraws the shape from these, so without /Curves its curves turn straight.
+  // Arcs (bulges) become their exact cubic first.
+  const revuCurves = (closed: boolean) => {
+    const n = m.points.length;
+    const curves = m.curves?.some(Boolean)
+      ? m.curves
+      : m.bulges?.some(Boolean)
+        ? m.points.map((p, i) => (m.bulges![i] && (closed || i < n - 1) ? bulgeToCubic(p, m.points[(i + 1) % n]!, m.bulges![i]!) : null))
+        : null;
+    return curves ? { Curves: bezierHandles(m.points, null, closed, matrix, curves) } : {};
+  };
   const color = rgb(m.style.stroke);
   const fill = m.style.fill ? rgb(m.style.fill) : null;
   const dash = m.style.dashArray ?? dashPattern(m.style.dash, m.style.width);
@@ -1311,7 +1323,7 @@ function annotationDict(ctx: Ctx, source: Markup): PDFDict {
       break;
     case 'polyline':
     case 'connector':
-      specific = { Subtype: 'PolyLine', Vertices: flat(user), LE: le, ...(filledEnd ? { IC: color } : {}) };
+      specific = { Subtype: 'PolyLine', Vertices: flat(user), ...revuCurves(false), LE: le, ...(filledEnd ? { IC: color } : {}) };
       break;
     case 'flowShape': {
       // Other tools see the shape's outline, with its text in /Contents; ours come back as the shape from NBData.
@@ -1325,7 +1337,7 @@ function annotationDict(ctx: Ctx, source: Markup): PDFDict {
       specific = { Subtype: 'PolyLine', Vertices: flat(arcPoints(m.points, 24).map((p) => apply(matrix, p))), LE: le, ...(filledEnd ? { IC: color } : {}) };
       break;
     case 'polygon':
-      specific = { Subtype: 'Polygon', Vertices: flat(user) };
+      specific = { Subtype: 'Polygon', Vertices: flat(user), ...revuCurves(true) };
       break;
     case 'note':
       // A sticky note: /Contents holds the comment; the icon is our appearance stream.
