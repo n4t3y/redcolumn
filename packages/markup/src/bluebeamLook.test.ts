@@ -331,6 +331,41 @@ test('triangle count marker is an equilateral triangle centred on its bounding b
   assert.ok(Math.abs(Math.max(...ys) - Math.min(...ys) - 20 * 0.866) < 1e-3);
 });
 
+test('shapes ungrouped here are saved ungrouped for Bluebeam, and regrouped ones in their new group', async () => {
+  const blank = await PDFDocument.create();
+  blank.addPage([400, 400]);
+  const line = (id: string, y: number, groupId?: string): Markup => ({ id, type: 'polyline', pageIndex: 0, points: [[100, y], [200, y]], style: { stroke: '#000000', fill: null, width: 1, opacity: 1 }, status: 'none', author: 'Pat', createdAt: 0, modifiedAt: 0, ...(groupId ? { groupId } : {}) });
+  // Placed from a tool as a group and saved: one leads with /GroupNesting, the other points at it.
+  const grouped = await exportWithAnnotations((await blank.save()).slice().buffer as ArrayBuffer, [line('a', 100, 'g'), line('b', 120, 'g'), line('c', 140)]);
+  const before = (await annotations(grouped)).map(({ d }) => d);
+  assert.ok(before[0]!.has(key('GroupNesting')) && before[1]!.lookup(key('RT'), PDFName).decodeText() === 'Group');
+  const opened = await open(grouped);
+  assert.deepEqual(opened.markups.map((m) => !!m.groupId), [true, true, false]);
+  const link = (d: PDFDict) => [d.has(key('GroupNesting')), d.lookupMaybe(key('RT'), PDFName)?.decodeText() ?? null, d.has(key('IRT'))];
+
+  // Ungrouped and saved: neither leads a group nor points at one.
+  const ungrouped = opened.markups.map((m) => ({ ...m, groupId: undefined }));
+  const after = (await annotations(await save(grouped, opened.imported, ungrouped))).map(({ d }) => d);
+  assert.deepEqual(after.map(link), [[false, null, false], [false, null, false], [false, null, false]]);
+
+  // Regrouped as b and c: b leads the new group and c points at it; a is on its own.
+  const regrouped = opened.markups.map((m) => ({ ...m, groupId: m.id === 'a' ? undefined : 'h' }));
+  const again = await annotations(await save(grouped, opened.imported, regrouped));
+  assert.deepEqual(again.map(({ d }) => link(d)), [[false, null, false], [true, null, false], [false, 'Group', true]]);
+  assert.equal(again[2]!.d.get(key('IRT'))!.toString(), again[1]!.ref.toString());
+});
+
+test("a Revu group whose shapes are only moved keeps its own links and name", async () => {
+  const shape = (x: number, extra: Record<string, unknown>) => ({ rect: [x - 10, 190, x + 10, 210] as Box, dict: { Subtype: 'Square', C: [0, 0, 1], BS: { W: 1, S: 'S' }, ...extra } });
+  const bytes = await pdfWith(() => [shape(100, { NM: text('ONE'), GroupNesting: [PDFString.of('Symbol'), PDFName.of('ONE'), PDFName.of('TWO')] }), shape(200, { NM: text('TWO'), IRT: 'first' })]);
+  const opened = await open(bytes);
+  assert.equal(new Set(opened.markups.map((m) => m.groupId)).size, 1);
+  const out = await annotations(await save(bytes, opened.imported, opened.markups.map((m) => moved(m, 10))));
+  assert.equal(out[0]!.d.get(key('GroupNesting'))!.toString(), '[ (Symbol) /ONE /TWO ]');
+  assert.equal(out[1]!.d.lookup(key('RT'), PDFName).decodeText(), 'Group');
+  assert.equal(out[1]!.d.get(key('IRT'))!.toString(), out[0]!.ref.toString());
+});
+
 test('a StampSnapshot reads /BM /Multiply from its appearance ExtGState', async () => {
   const doc = await PDFDocument.create();
   const page = doc.addPage([400, 400]);
