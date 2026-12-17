@@ -3,6 +3,11 @@ import test from 'node:test';
 import { DEFAULT_STYLES, rotationCentre, turnedPoints, type Markup, type Point } from './model.ts';
 import { rotateHandle } from './render.ts';
 import { transformMarkup } from './cad.ts';
+import { PDFDict, PDFDocument, PDFHexString, PDFName, PDFRef, PDFString } from 'pdf-lib';
+import { exportWithAnnotations } from './export.ts';
+import { importAnnotations, type ImportableAnnotation } from './import.ts';
+import { readPdfExtras } from './pdfExtras.ts';
+import { assertValidPdf } from '../test/qpdf.ts';
 
 const arc = (points: Point[]): Markup => ({ id: 'a', type: 'arc', pageIndex: 0, points, style: { ...DEFAULT_STYLES.arc }, status: 'none', author: '', createdAt: 0, modifiedAt: 0 });
 
@@ -80,4 +85,59 @@ test('turning an arc with other markups turns its grip too', () => {
   assert.ok(near(knob.stem, [1, 10]), `${knob.stem}`);
   // Moved only, it stays unturned.
   assert.equal(transformMarkup(m, { a: 1, b: 0, c: 0, d: 1, e: 5, f: 7 }).pointsTurn, undefined);
+});
+
+/** A blank 400 x 400 page with `markups` saved on it, checked as valid PDF. */
+async function saved(markups: Markup[], what: string, onto?: Uint8Array, imported?: number[]) {
+  const base = onto ?? (await (await PDFDocument.create()).addPage([400, 400]).doc.save());
+  const out = await exportWithAnnotations(base.slice().buffer as ArrayBuffer, markups, imported ? { imported: { 0: imported } } : undefined);
+  assertValidPdf(out, what);
+  return out;
+}
+
+async function annotationDicts(bytes: Uint8Array): Promise<{ ref: PDFRef; d: PDFDict }[]> {
+  const doc = await PDFDocument.load(bytes);
+  return (doc.getPage(0).node.Annots()?.asArray() ?? []).map((e) => ({ ref: e as PDFRef, d: doc.context.lookup(e, PDFDict) }));
+}
+
+/** Opens a saved file as the app does: the annotations with our own data, plus their raw dictionaries. */
+async function reopened(bytes: Uint8Array) {
+  const list = (await annotationDicts(bytes)).map(({ ref, d }, index): ImportableAnnotation => ({
+    index,
+    objectNumber: ref.objectNumber,
+    subtype: d.lookup(PDFName.of('Subtype'), PDFName).decodeText(),
+    intent: d.lookupMaybe(PDFName.of('IT'), PDFName)?.decodeText() ?? '',
+    appData: d.lookupMaybe(PDFName.of('NBData'), PDFString, PDFHexString)?.decodeText() ?? '',
+    rect: { x: 0, y: 0, w: 0, h: 0 }, color: '#ff0000', interior: null, opacity: 1, borderWidth: 1, contents: '', author: '', cloudy: false, da: '', flags: 4, vertices: [], ink: [], line: null, link: null,
+  }));
+  const extras = await readPdfExtras(bytes);
+  assert.ok(extras);
+  return importAnnotations(0, list, () => null, extras);
+}
+
+test('a turned arc saved and opened again keeps its turn, and the turn adds nothing but our own data', async () => {
+  // A quarter turn about (10, 5), as above, moved onto the page.
+  const quarter = { ...semicircle(), ...turnedPoints(semicircle(), 90) };
+  const m = { ...quarter, ...transformMarkup(quarter, { a: 1, b: 0, c: 0, d: 1, e: 100, f: 100 }) };
+  assert.equal(m.pointsTurn, 90);
+  const bytes = await saved([m], 'turned three-point arc');
+  const opened = await reopened(bytes);
+  assert.equal(opened.markups.length, 1);
+  const back = opened.markups[0]!;
+  assert.equal(back.pointsTurn, 90);
+  assert.deepEqual(back.points, m.points);
+
+  // The same arc with no turn kept is written with the same annotation, our own data aside.
+  const plain = await saved([{ ...m, pointsTurn: undefined }], 'unturned three-point arc');
+  const keys = async (b: Uint8Array) => {
+    const [first] = await annotationDicts(b);
+    assert.ok(first);
+    first.d.delete(PDFName.of('NBData'));
+    return first.d.toString();
+  };
+  assert.equal(await keys(bytes), await keys(plain));
+
+  // Saved again unchanged, it is written back exactly as it was.
+  const again = await saved(opened.markups, 'turned arc saved unchanged', bytes, opened.imported);
+  assert.deepEqual((await annotationDicts(again)).map(({ d }) => d.toString()), (await annotationDicts(bytes)).map(({ d }) => d.toString()));
 });
