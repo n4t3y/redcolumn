@@ -222,8 +222,11 @@ The order that worked (turnable arcs, fork #10 to #12, main project #592 and #59
    screenshots to the user with the session's file-sending tool (the scratchpad is not visible to
    them otherwise, and is cleared when the session ends). In *Tried by hand* write only what the
    user says they tried. Say the PR was written with an AI agent and what was checked.
-7. **The user opens the issue upstream** and waits for the maintainer to agree (required for a
-   saved-file format change). Put the number in the drafts.
+7. **The user opens the issue upstream** and sends you its number; put it in the drafts and in the
+   commit (`Closes #<n>`, see step 3). The main project's rules ask for agreement on an issue before
+   a saved-file format change, but its maintainer has said he prefers the PR sent anyway, to decide
+   on there (December 2026): so do not wait, and instead call the saved-file change out plainly in
+   the PR's checklist and *What changed*.
 8. **The user adds `ready-for-upstream`** to the fork issue. The workflow refuses a branch that is
    behind the main project: merge `origin/master` into it first (step 8 above), not a rebase.
 9. **The user opens the PR** from the workflow's link (a draft until CI is green), pastes the body
