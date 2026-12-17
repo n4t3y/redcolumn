@@ -11,7 +11,7 @@ import { SetScaleDialog } from './SetScaleDialog';
 import { hasFacet } from '../review/facets';
 import { isImageFile } from '../documents/imagePdf';
 import { isCadFile } from '../cad/files';
-import { sideBySide, thumbDropIndex } from '../documents/thumbDrop';
+import { edgeScrollStep, sideBySide, thumbDropIndex } from '../documents/thumbDrop';
 
 /** Thumbnail width in CSS px. The slider moves between these; 150 is the default. */
 const THUMB_MIN = 64;
@@ -404,6 +404,15 @@ interface Props {
   onSelectionChange: (pages: number[]) => void;
 }
 
+/** The nearest element around `el` that scrolls up and down and has something to scroll. */
+function scrollerOf(el: HTMLElement | null): HTMLElement | null {
+  for (let p = el; p; p = p.parentElement) {
+    const overflow = getComputedStyle(p).overflowY;
+    if ((overflow === 'auto' || overflow === 'scroll') && p.scrollHeight > p.clientHeight) return p;
+  }
+  return null;
+}
+
 /** Page thumbnails with selection, reordering by drag, and page operations. */
 export function PagesPanel({ doc, store, view, currentPage, sheets, scales, busy, onGoTo, onPageOps, onInsertFiles, canInsertFiles, onSetScale, onSetLabel, onCalibrate, onBulkScales, onPageLabels, onThumbMenu, onCopyPages, onPastePages, onSelectionChange }: Props) {
   const [selected, setSelected] = useState<number[]>([]);
@@ -416,6 +425,9 @@ export function PagesPanel({ doc, store, view, currentPage, sheets, scales, busy
   /** Pages being dragged, captured at drag start (selection state may not have updated yet). */
   const dragging = useRef<number[]>([]);
   const fileRef = useRef<HTMLInputElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  /** Scrolling while something is dragged near the list's top or bottom: where the pointer was, and when. */
+  const edgeScroll = useRef<{ y: number; at: number; frame: number } | null>(null);
   // Below this width the page buttons no longer fit on one row: they collapse into a menu.
   const head = useRef<HTMLDivElement>(null);
   const [narrow, setNarrow] = useState(false);
@@ -449,6 +461,12 @@ export function PagesPanel({ doc, store, view, currentPage, sheets, scales, busy
     const timeout = window.setTimeout(() => setRenderW(thumbW), 150);
     return () => window.clearTimeout(timeout);
   }, [thumbW, renderW]);
+
+  const stopEdgeScroll = () => {
+    if (edgeScroll.current) cancelAnimationFrame(edgeScroll.current.frame);
+    edgeScroll.current = null;
+  };
+  useEffect(() => stopEdgeScroll, []);
 
   if (!doc) return <p className="empty">{msg('No document open.')}</p>;
   const count = doc.pages.length;
@@ -526,6 +544,28 @@ export function PagesPanel({ doc, store, view, currentPage, sheets, scales, busy
     return thumbDropIndex(i, box, e.clientX, e.clientY, { sideBySide: sideBySide(box, neighbour), rtl: getComputedStyle(el).direction === 'rtl' });
   };
 
+  // A drag near the top or bottom of the list scrolls it, so a page can go somewhere out of view.
+  // Browsers do not do this for a scrolling panel on their own. Each dragover notes the pointer; a
+  // frame loop scrolls until the drag ends, leaves the panel, or (as a safety net) goes quiet.
+  const dragScroll = (e: React.DragEvent) => {
+    const now = performance.now();
+    if (edgeScroll.current) {
+      edgeScroll.current.y = e.clientY;
+      edgeScroll.current.at = now;
+      return;
+    }
+    const tick = () => {
+      const state = edgeScroll.current;
+      const list = scrollerOf(panelRef.current);
+      if (!state || !list || performance.now() - state.at > 1000) return stopEdgeScroll();
+      const box = list.getBoundingClientRect();
+      const step = edgeScrollStep(state.y, box.top, box.bottom);
+      if (step) list.scrollTop += step;
+      state.frame = requestAnimationFrame(tick);
+    };
+    edgeScroll.current = { y: e.clientY, at: now, frame: requestAnimationFrame(tick) };
+  };
+
   const moveTo = (before: number) => {
     const pages = dragging.current;
     if (!pages.length) return;
@@ -536,7 +576,17 @@ export function PagesPanel({ doc, store, view, currentPage, sheets, scales, busy
   };
 
   return (
-    <div className="pages-panel">
+    <div
+      className="pages-panel"
+      ref={panelRef}
+      onDragOverCapture={dragScroll}
+      onDropCapture={stopEdgeScroll}
+      onDragEndCapture={stopEdgeScroll}
+      onDragLeave={(e) => {
+        // Out of the panel altogether (null: out of the window), not just from one thumbnail to the next.
+        if (!(e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget))) stopEdgeScroll();
+      }}
+    >
       <div className={`pages-head${narrow ? ' narrow' : ''}`} ref={head}>
         {/* A document whose pages or scales cannot be changed has no buttons for it. */}
         {(!store || hasFacet(store, 'fileSteps')) && (

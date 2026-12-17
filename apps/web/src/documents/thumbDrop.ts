@@ -21,3 +21,15 @@ export function thumbDropIndex(page: number, box: ThumbBox, x: number, y: number
   const after = layout.sideBySide ? (x > box.left + box.width / 2) !== !!layout.rtl : y > box.top + box.height / 2;
   return after ? page + 1 : page;
 }
+
+/**
+ * How far to scroll a list, per animation frame, while something is dragged at height `y` over it
+ * (`top` and `bottom` are its visible edges): within `band` of an edge it scrolls towards that
+ * edge, faster the closer the pointer, up to `max` at the edge or past it. Zero elsewhere.
+ */
+export function edgeScrollStep(y: number, top: number, bottom: number, band = 48, max = 18): number {
+  const depth = (into: number) => Math.min(1, Math.max(0, (band - into) / band));
+  // A list shorter than two bands: the nearer edge wins.
+  if (y - top < bottom - y) return -Math.round(max * depth(y - top)) || 0; // never -0
+  return Math.round(max * depth(bottom - y));
+}
