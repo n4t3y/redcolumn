@@ -485,6 +485,39 @@ test('a Note with a custom /Name icon imports its appearance picture while defau
   assert.equal(plain!.image, undefined);
 });
 
+test("a polygon or polyline reshaped in another program since we saved it takes its new path, keeping our style", async () => {
+  // Saved by us: a triangle with its first side bowed, and a straight two-segment polyline, each
+  // with our data. Page y is 400 - y.
+  const ours = (id: string, type: 'polygon' | 'polyline', points: Point[], extra: Partial<Markup> = {}): Markup => ({ id, type, pageIndex: 0, points, style: { stroke: '#e11d48', fill: null, width: 3, opacity: 1 }, subject: 'Duct', status: 'none', author: 'Pat', createdAt: 0, modifiedAt: 0, ...extra });
+  const bowed = ours('bowed', 'polygon', [[100, 200], [140, 200], [120, 180]], { curves: [[[110, 210], [130, 210]], null, null] });
+  const bent = ours('bent', 'polyline', [[50, 100], [70, 100], [70, 80]]);
+  const kept = ours('kept', 'polygon', [[200, 200], [240, 200], [220, 180]], { curves: [[[210, 210], [230, 210]], null, null] });
+  const old = ours('old', 'polygon', [[300, 200], [340, 200], [320, 180]], { curves: [[[310, 210], [330, 210]], null, null] });
+  const item = (m: Markup, dict: Record<string, unknown>) => ({ rect: [0, 0, 400, 400] as Box, dict: { NBData: text(JSON.stringify(m)), C: [1, 0, 0], ...dict } });
+  const bytes = await pdfWith(() => [
+    // Reshaped there: its first side's handles dragged lower, from (110 190) (130 190) to (110 170) (130 170).
+    item(bowed, { Subtype: 'Polygon', Vertices: [100, 200, 140, 200, 120, 220], Curves: [0, 100, 200, 110, 170, 1, 130, 170, 140, 200] }),
+    // Its middle corner moved from (70 300) to (80 310), and its first segment curved.
+    item(bent, { Subtype: 'PolyLine', Vertices: [50, 300, 80, 310, 70, 320], Curves: [0, 50, 300, 55, 290, 1, 75, 290, 80, 310] }),
+    // Not reshaped: the same corners and handles as ours.
+    item(kept, { Subtype: 'Polygon', Vertices: [200, 200, 240, 200, 220, 220], Curves: [0, 200, 200, 210, 190, 1, 230, 190, 240, 200] }),
+    // Saved before we wrote /Curves: the corners only, as ours.
+    item(old, { Subtype: 'Polygon', Vertices: [300, 200, 340, 200, 320, 220] }),
+  ]);
+  const [a, b, c, d] = (await open(bytes)).markups;
+  // (110 170) and (130 170) on the page are (110 230) and (130 230).
+  assert.deepEqual(a!.points, bowed.points);
+  assert.deepEqual(a!.curves?.[0], [[110, 230], [130, 230]]);
+  assert.deepEqual([a!.style.stroke, a!.style.width, a!.subject], ['#e11d48', 3, 'Duct']);
+  // (80 310) on the page is (80 90); the first segment's handles (55 290) (75 290) are (55 110) (75 110).
+  assert.deepEqual(b!.points, [[50, 100], [80, 90], [70, 80]]);
+  assert.deepEqual(b!.curves?.[0], [[55, 110], [75, 110]]);
+  assert.equal(b!.style.width, 3);
+  // The other two are ours as we saved them, curves and all.
+  assert.deepEqual([c!.points, c!.curves], [kept.points, kept.curves]);
+  assert.deepEqual([d!.points, d!.curves], [old.points, old.curves]);
+});
+
 test('curved polygonCloud expands its bulged outline before drawing scallops', () => {
   const straight: Markup = { id: 'c1', type: 'polygonCloud', pageIndex: 0, points: [[0, 0], [100, 0], [100, 100], [0, 100]], style: { stroke: '#e11d48', fill: null, width: 1, opacity: 1 }, status: 'none', author: 'Pat', createdAt: 1, modifiedAt: 1 };
   const curved: Markup = { ...straight, id: 'c2', bulges: [0.5, 0, 0, 0] };
