@@ -11,6 +11,7 @@ import { SetScaleDialog } from './SetScaleDialog';
 import { hasFacet } from '../review/facets';
 import { isImageFile } from '../documents/imagePdf';
 import { isCadFile } from '../cad/files';
+import { sideBySide, thumbDropIndex } from '../documents/thumbDrop';
 
 /** Thumbnail width in CSS px. The slider moves between these; 150 is the default. */
 const THUMB_MIN = 64;
@@ -203,7 +204,7 @@ interface ThumbProps {
   active: boolean;
   selected: boolean;
   dropBefore: boolean;
-  /** Files dragged below the last page go in after it. */
+  /** A drop after the last page: the line shows after it. */
   dropAfter: boolean;
   onClick: (e: React.MouseEvent) => void;
   onDragStart: (e: React.DragEvent) => void;
@@ -489,6 +490,7 @@ export function PagesPanel({ doc, store, view, currentPage, sheets, scales, busy
     if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || (e.target as HTMLElement).closest('input, textarea, select, [contenteditable="true"]')) return;
     const key = e.key.toLowerCase();
     if (key === 'c') onCopyPages(chosen);
+    else if (key === 'a') setSelected(Array.from({ length: count }, (_, i) => i));
     else if (key !== 'v' || busy || !onPastePages(chosen.at(-1)! + 1)) return;
     e.preventDefault();
     e.stopPropagation();
@@ -514,6 +516,14 @@ export function PagesPanel({ doc, store, view, currentPage, sheets, scales, busy
     setDropAt(null);
     const files = [...e.dataTransfer.files].filter(insertable);
     if (files.length && pagesEditable && canInsertFiles) onInsertFiles(files, at);
+  };
+
+  /** The page index a drag over thumbnail `i` would drop at: before it or after it, by the half the pointer is in. */
+  const dropIndexOver = (e: React.DragEvent, i: number) => {
+    const el = e.currentTarget as HTMLElement;
+    const box = el.getBoundingClientRect();
+    const neighbour = (el.nextElementSibling ?? el.previousElementSibling)?.getBoundingClientRect();
+    return thumbDropIndex(i, box, e.clientX, e.clientY, { sideBySide: sideBySide(box, neighbour), rtl: getComputedStyle(el).direction === 'rtl' });
   };
 
   const moveTo = (before: number) => {
@@ -642,16 +652,16 @@ export function PagesPanel({ doc, store, view, currentPage, sheets, scales, busy
               setDropAt(null);
             }}
             onDragOver={(e) => {
-              if (filesDragged(e)) return dragFilesOver(e, i);
+              if (filesDragged(e)) return dragFilesOver(e, dropIndexOver(e, i));
               e.preventDefault();
-              setDropAt(i);
+              setDropAt(dropIndexOver(e, i));
             }}
             onDrop={(e) => {
-              if (filesDragged(e)) return dropFiles(e, i);
+              if (filesDragged(e)) return dropFiles(e, dropIndexOver(e, i));
               e.preventDefault();
               e.stopPropagation();
               setDropAt(null);
-              moveTo(i);
+              moveTo(dropIndexOver(e, i));
             }}
           />
         ))}
