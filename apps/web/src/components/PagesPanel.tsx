@@ -9,6 +9,8 @@ import { OverflowMenu } from './OverflowMenu';
 import { DeletePagesDialog } from './DeletePagesDialog';
 import { SetScaleDialog } from './SetScaleDialog';
 import { hasFacet } from '../review/facets';
+import { isImageFile } from '../documents/imagePdf';
+import { isCadFile } from '../cad/files';
 
 /** Thumbnail width in CSS px. The slider moves between these; 150 is the default. */
 const THUMB_MIN = 64;
@@ -201,8 +203,11 @@ interface ThumbProps {
   active: boolean;
   selected: boolean;
   dropBefore: boolean;
+  /** Files dragged below the last page go in after it. */
+  dropAfter: boolean;
   onClick: (e: React.MouseEvent) => void;
   onDragStart: (e: React.DragEvent) => void;
+  onDragEnd: () => void;
   onDragOver: (e: React.DragEvent) => void;
   onDrop: (e: React.DragEvent) => void;
   onRename: (sheet: string) => void;
@@ -211,7 +216,7 @@ interface ThumbProps {
   renameTick: number;
 }
 
-function Thumbnail({ doc, store, markups, page, thumbW, renderW, label, sheet, scale, yScale, editable, active, selected, dropBefore, onClick, onDragStart, onDragOver, onDrop, onRename, onContextMenu, renameTick }: ThumbProps) {
+function Thumbnail({ doc, store, markups, page, thumbW, renderW, label, sheet, scale, yScale, editable, active, selected, dropBefore, dropAfter, onClick, onDragStart, onDragEnd, onDragOver, onDrop, onRename, onContextMenu, renameTick }: ThumbProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [editing, setEditing] = useState(false);
   /** The rendered page, kept so markup edits redraw without rendering the page again. */
@@ -299,12 +304,13 @@ function Thumbnail({ doc, store, markups, page, thumbW, renderW, label, sheet, s
 
   return (
     <button
-      className={`thumb${active ? ' active' : ''}${selected ? ' selected' : ''}${dropBefore ? ' drop-before' : ''}`}
+      className={`thumb${active ? ' active' : ''}${selected ? ' selected' : ''}${dropBefore ? ' drop-before' : ''}${dropAfter ? ' drop-after' : ''}`}
       onClick={onClick}
       onContextMenu={editing ? undefined : onContextMenu}
       title={editable ? msg('{label} — double-click the label to rename', { label }) : label}
       draggable={!editing}
       onDragStart={onDragStart}
+      onDragEnd={onDragEnd}
       onDragOver={onDragOver}
       onDrop={onDrop}
     >
@@ -366,6 +372,13 @@ interface Props {
   onGoTo: (pageIndex: number) => void;
   /** Applies page operations to the document (and everything attached to its pages). */
   onPageOps: (ops: PageOp[], inserts?: ArrayBuffer[]) => void;
+  /** Files dropped on the thumbnails: their pages go in at page index `at` (the page count: at the end). */
+  onInsertFiles: (files: File[], at: number) => void;
+  /**
+   * Whether dropped files can go in now. Like Insert Pages, a drop waits only for page operations
+   * already running, not for the search index (`busy`), which can take minutes on a large set.
+   */
+  canInsertFiles: boolean;
   onSetScale: (pages: number[], scale: Scale) => void;
   onSetLabel: (pages: number[], label: string) => void;
   /** Starts the Calibrate tool; null when the document cannot take a scale. */
@@ -391,7 +404,7 @@ interface Props {
 }
 
 /** Page thumbnails with selection, reordering by drag, and page operations. */
-export function PagesPanel({ doc, store, view, currentPage, sheets, scales, busy, onGoTo, onPageOps, onSetScale, onSetLabel, onCalibrate, onBulkScales, onPageLabels, onThumbMenu, onCopyPages, onPastePages, onSelectionChange }: Props) {
+export function PagesPanel({ doc, store, view, currentPage, sheets, scales, busy, onGoTo, onPageOps, onInsertFiles, canInsertFiles, onSetScale, onSetLabel, onCalibrate, onBulkScales, onPageLabels, onThumbMenu, onCopyPages, onPastePages, onSelectionChange }: Props) {
   const [selected, setSelected] = useState<number[]>([]);
   const byPage = usePagedMarkups(store, view);
   const [anchor, setAnchor] = useState(0);
@@ -483,6 +496,26 @@ export function PagesPanel({ doc, store, view, currentPage, sheets, scales, busy
 
   const deletePages = () => setDeleteOpen(true);
 
+  // Files from outside (PDFs, and the drawings and pictures Insert Pages takes) insert their pages
+  // where they are dropped; thumbnails dragged within the panel move.
+  const pagesEditable = !store || hasFacet(store, 'fileSteps');
+  const filesDragged = (e: React.DragEvent) => e.dataTransfer.types.includes('Files');
+  const insertable = (f: File) => f.type === 'application/pdf' || /\.pdf$/i.test(f.name) || isCadFile(f) || isImageFile(f);
+  const dragFilesOver = (e: React.DragEvent, at: number) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const accepted = pagesEditable && canInsertFiles;
+    e.dataTransfer.dropEffect = accepted ? 'copy' : 'none';
+    setDropAt(accepted ? at : null);
+  };
+  const dropFiles = (e: React.DragEvent, at: number) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setDropAt(null);
+    const files = [...e.dataTransfer.files].filter(insertable);
+    if (files.length && pagesEditable && canInsertFiles) onInsertFiles(files, at);
+  };
+
   const moveTo = (before: number) => {
     const pages = dragging.current;
     if (!pages.length) return;
@@ -569,11 +602,12 @@ export function PagesPanel({ doc, store, view, currentPage, sheets, scales, busy
         onDragLeave={() => setDropAt(null)}
         onDrop={(e) => {
           // Dropped below the last page.
+          if (filesDragged(e)) return dropFiles(e, count);
           e.preventDefault();
           if (dropAt === null) moveTo(count);
           setDropAt(null);
         }}
-        onDragOver={(e) => e.preventDefault()}
+        onDragOver={(e) => (filesDragged(e) ? dragFilesOver(e, count) : e.preventDefault())}
       >
         {doc.pages.map((_, i) => (
           <Thumbnail
@@ -593,6 +627,7 @@ export function PagesPanel({ doc, store, view, currentPage, sheets, scales, busy
             active={i === currentPage}
             selected={selected.includes(i)}
             dropBefore={dropAt === i}
+            dropAfter={dropAt === count && i === count - 1}
             onClick={(e) => click(i, e)}
             onContextMenu={(e) => menu(i, e)}
             renameTick={rename?.page === i ? rename.tick : 0}
@@ -602,11 +637,17 @@ export function PagesPanel({ doc, store, view, currentPage, sheets, scales, busy
               e.dataTransfer.effectAllowed = 'move';
               e.dataTransfer.setData('text/plain', String(i));
             }}
+            onDragEnd={() => {
+              dragging.current = [];
+              setDropAt(null);
+            }}
             onDragOver={(e) => {
+              if (filesDragged(e)) return dragFilesOver(e, i);
               e.preventDefault();
               setDropAt(i);
             }}
             onDrop={(e) => {
+              if (filesDragged(e)) return dropFiles(e, i);
               e.preventDefault();
               e.stopPropagation();
               setDropAt(null);
