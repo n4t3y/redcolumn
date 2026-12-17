@@ -161,8 +161,8 @@ test.describe('document pages', () => {
         const dt = new DataTransfer();
         for (const f of files) dt.items.add(new File([new Uint8Array(f.bytes)], f.name, { type: 'application/pdf' }));
         const r = target.getBoundingClientRect();
-        // Low in the target: below the last thumbnail when it is the panel.
-        const at = { clientX: r.x + r.width / 2, clientY: r.y + r.height - 4, dataTransfer: dt, bubbles: true, cancelable: true };
+        // High in the target: the first half of a thumbnail, which drops before it.
+        const at = { clientX: r.x + r.width / 2, clientY: r.y + 4, dataTransfer: dt, bubbles: true, cancelable: true };
         target.dispatchEvent(new DragEvent('dragenter', at));
         target.dispatchEvent(new DragEvent('dragover', at));
         target.dispatchEvent(new DragEvent('drop', at));
@@ -191,6 +191,44 @@ test.describe('document pages', () => {
     await expect.poll(() => app.page.locator('.thumbs .thumb').count()).toBe(3);
     await dropFiles(app, '.thumbs', 0, [await square('small.pdf', 300)]);
     await expectPages(app, [[W, H], [W, H], [W, H], [300, 300]]);
+  });
+
+  // fixtures/plan.pdf's sheets by their titles: [LEVEL 1 PLAN, DOOR SCHEDULE, GENERAL NOTES] → their page numbers.
+  const sheetOrder = async (app: App) => [(await app.search('LEVEL 1 PLAN'))[0], (await app.search('DOOR SCHEDULE'))[0], (await app.search('GENERAL NOTES'))[0]];
+  /**
+   * Drags thumbnail `from` onto thumbnail `to`, `fraction` of the way across and down it: near its
+   * start (0.2) or its end (0.8) whether the thumbnails stack in one column or sit side by side.
+   */
+  const dragThumb = async (app: App, from: number, to: number, fraction: number) => {
+    await app.cmd('document.thumbnails');
+    const thumbs = app.page.locator('.thumbs .thumb');
+    await expect.poll(() => thumbs.count()).toBe(3);
+    const box = (await thumbs.nth(to).boundingBox())!;
+    await thumbs.nth(from).dragTo(thumbs.nth(to), { targetPosition: { x: box.width * fraction, y: box.height * fraction } });
+  };
+
+  test('a page dropped on the second half of a thumbnail goes after that page', async ({ app }) => {
+    // Page 1 onto the end of page 2: the plan becomes page 2 and the schedule page 1.
+    await dragThumb(app, 0, 1, 0.8);
+    await expect.poll(() => sheetOrder(app), { timeout: 20_000 }).toEqual([2, 1, 3]);
+  });
+
+  test('a page dropped on the first half of a thumbnail goes before that page', async ({ app }) => {
+    // Page 3 onto the start of page 1: the notes become page 1, the others move down one.
+    await dragThumb(app, 2, 0, 0.2);
+    await expect.poll(() => sheetOrder(app), { timeout: 20_000 }).toEqual([2, 3, 1]);
+  });
+
+  test('Ctrl+A in the thumbnails selects every page', async ({ app }) => {
+    await app.cmd('document.thumbnails');
+    const thumbs = app.page.locator('.thumbs .thumb');
+    await expect.poll(() => thumbs.count()).toBe(3);
+    await thumbs.nth(1).click();
+    await app.page.keyboard.press('Control+a');
+    await expect(app.page.locator('.thumbs .thumb.selected')).toHaveCount(3);
+    // Rotate acts on the selection: every page turns.
+    await app.cmd('document.rotatePages');
+    await expectPages(app, [[H, W], [H, W], [H, W]]);
   });
 
   test('document.insertBlank adds pages the size of the current one', async ({ app }) => {
