@@ -2256,6 +2256,40 @@ function repairGroupNesting(doc: PDFDocument, only?: ReadonlySet<PDFDict>) {
   }
 }
 
+/** The annotation leading the group `dict` is in (/IRT with /RT /Group), or itself when it leads one; null for none. */
+function groupLead(dict: PDFDict, entry: PDFObject): string | null {
+  if (dict.lookupMaybe(PDFName.of('RT'), PDFName)?.decodeText() === 'Group') {
+    const irt = dict.get(PDFName.of('IRT'));
+    return irt instanceof PDFRef ? irt.toString() : null;
+  }
+  return dict.has(PDFName.of('GroupNesting')) && entry instanceof PDFRef ? entry.toString() : null;
+}
+
+/**
+ * The markups to group for Bluebeam (`writeGroups`): the new ones, and the imported ones rewritten
+ * here whose group changed. An edited annotation keeps the original's group links, so a markup no
+ * longer in a group, or in another one, has them taken off first (a reply's /IRT, with no /RT
+ * /Group, stays). A group left as it was (its members only moved or restyled) keeps its own links
+ * and Bluebeam's name for it.
+ */
+function regrouped(list: readonly Markup[], made: ReadonlyMap<Markup, { dict: PDFDict; ref: PDFRef }>, rewritten: ReadonlyMap<Markup, { dict: PDFDict; ref: PDFRef }>, fileGroup: ReadonlyMap<Markup, string>) {
+  const out = new Map(made);
+  for (const [m, at] of rewritten) {
+    const was = fileGroup.get(m);
+    const members = m.groupId ? list.filter((o) => o.groupId === m.groupId) : [];
+    const inFile = was ? [...fileGroup.values()].filter((g) => g === was).length : 0;
+    const asItWas = !!was && members.length > 1 && members.every((o) => fileGroup.get(o) === was) && inFile === members.length;
+    if (asItWas || (!was && members.length < 2)) continue;
+    if (at.dict.lookupMaybe(PDFName.of('RT'), PDFName)?.decodeText() === 'Group') {
+      at.dict.delete(PDFName.of('IRT'));
+      at.dict.delete(PDFName.of('RT'));
+    }
+    at.dict.delete(PDFName.of('GroupNesting'));
+    if (members.length > 1) out.set(m, at);
+  }
+  return out;
+}
+
 /**
  * Markups grouped here are grouped for Bluebeam too: one annotation leads (it lists the members in
  * /GroupNesting) and the rest point at it with /IRT and /RT /Group. A Cloud+ (a cloud with its
@@ -2729,6 +2763,10 @@ export async function exportWithAnnotations(original: ArrayBuffer, markups: read
     const owned = new Set([...parts.values()].flat().flatMap((m) => [...(m.pdfAnnot?.owned ?? []), ...(m.pdfAnnot?.members?.slice(1) ?? [])]));
     const remove = new Set<number>();
     const added: PDFRef[] = [];
+    // Each imported markup's group as the file has it (the annotation leading it), and the imported
+    // markups rewritten here, so a group changed here (ungrouped, regrouped) is saved as it now is.
+    const fileGroup = new Map<Markup, string>();
+    const rewrittenHere = new Map<Markup, { dict: PDFDict; ref: PDFRef }>();
     if (annots) {
       for (const index of imported) {
         if (index >= annots.size()) continue;
@@ -2741,6 +2779,8 @@ export async function exportWithAnnotations(original: ArrayBuffer, markups: read
           continue;
         }
         if (!(orig instanceof PDFDict)) continue;
+        const lead = groupLead(orig, entry);
+        if (lead) for (const m of ms) fileGroup.set(m, lead);
         const inkPaths = orig.lookupMaybe(PDFName.of('InkList'), PDFArray)?.size();
         const allParts = ms[0]!.pdfAnnot!.part === undefined || ms.length === inkPaths;
         if (allParts && ms.every((m) => !changed(m))) {
@@ -2766,6 +2806,8 @@ export async function exportWithAnnotations(original: ArrayBuffer, markups: read
           parentRef = doc.context.register(merged);
           annots.set(index, parentRef);
         }
+        // A count's items are grouped by the count itself.
+        if (main.type !== 'count') rewrittenHere.set(main, { dict: merged, ref: parentRef });
 
         // Replies and review states: those still here stay, removed ones go, new ones are added.
         const replies = new Map((main.replies ?? []).map((r) => [r.id, r]));
@@ -2884,7 +2926,7 @@ export async function exportWithAnnotations(original: ArrayBuffer, markups: read
       statesToWrite(m, false, statuses).forEach((s, n) => page.node.addAnnot(doc.context.register(stateDict(doc, ref, m, s.state, s.model, s.change, n))));
       if (m.checked) page.node.addAnnot(doc.context.register(stateDict(doc, ref, m, 'Marked', 'Marked')));
     }
-    writeGroups(doc, made);
+    writeGroups(doc, regrouped(list, made, rewrittenHere, fileGroup));
   }
   // Appending (a signed file): an annotation this save does not otherwise change is left as it was,
   // so saving without edits adds nothing after the signatures.
