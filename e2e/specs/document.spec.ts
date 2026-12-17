@@ -226,7 +226,9 @@ test.describe('document pages', () => {
     await expect.poll(() => thumbs.count()).toBe(3);
     const pdf = await PDFDocument.create();
     for (let k = 0; k < 12; k++) pdf.addPage([300, 300]);
-    await dropFiles(app, '.thumbs', 0, [{ name: 'many.pdf', buffer: Buffer.from(await pdf.save()) }]);
+    const chooser = app.page.waitForEvent('filechooser');
+    await app.cmd('document.insertPages');
+    await (await chooser).setFiles({ name: 'many.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await pdf.save()) });
     await expect.poll(() => thumbs.count(), { timeout: 20_000 }).toBe(15);
     // The list that scrolls: the nearest scrolling element around the panel.
     const list = () =>
