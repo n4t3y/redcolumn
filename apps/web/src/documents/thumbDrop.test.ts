@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { sideBySide, thumbDropIndex } from './thumbDrop.ts';
+import { edgeScrollStep, sideBySide, thumbDropIndex } from './thumbDrop.ts';
 
 // Thumbnail of page index 1: 100 wide, 140 high, at (20, 200). Middle: x 70, y 270.
 const box = { left: 20, top: 200, width: 100, height: 140 };
@@ -29,4 +29,15 @@ test('thumbnails are side by side when the neighbour starts on the same row', ()
   assert.equal(sideBySide(box, { left: 130, top: 200, width: 100, height: 140 }), true); // to its right
   assert.equal(sideBySide(box, { left: 20, top: 350, width: 100, height: 140 }), false); // below it
   assert.equal(sideBySide(box, null), false); // a single page
+});
+
+// A list visible from y 100 to y 600; the bands are 48 deep and the fastest step is 18.
+test('dragging near an edge scrolls towards it, faster the closer to the edge', () => {
+  assert.equal(edgeScrollStep(350, 100, 600), 0); // the middle
+  assert.equal(edgeScrollStep(148, 100, 600), 0); // the top band's inner edge
+  assert.equal(edgeScrollStep(124, 100, 600), -9); // halfway into the top band: 18 × 24/48 up
+  assert.equal(edgeScrollStep(100, 100, 600), -18); // at the top edge
+  assert.equal(edgeScrollStep(90, 100, 600), -18); // above it: no faster
+  assert.equal(edgeScrollStep(576, 100, 600), 9); // halfway into the bottom band: 18 × 24/48 down
+  assert.equal(edgeScrollStep(612, 100, 600), 18); // below the bottom edge
 });
