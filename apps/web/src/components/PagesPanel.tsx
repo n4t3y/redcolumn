@@ -204,7 +204,7 @@ interface ThumbProps {
   active: boolean;
   selected: boolean;
   dropBefore: boolean;
-  /** A drop after the last page: the line shows after it. */
+  /** A drop after this page: the line shows after it. */
   dropAfter: boolean;
   onClick: (e: React.MouseEvent) => void;
   onDragStart: (e: React.DragEvent) => void;
@@ -418,7 +418,11 @@ export function PagesPanel({ doc, store, view, currentPage, sheets, scales, busy
   const [selected, setSelected] = useState<number[]>([]);
   const byPage = usePagedMarkups(store, view);
   const [anchor, setAnchor] = useState(0);
-  const [dropAt, setDropAt] = useState<number | null>(null);
+  /**
+   * Where a drag would drop: page index `at`, and the thumbnail that shows the line (`thumb`, on
+   * its "before" side when `at` is its page, on its "after" side when `at` is the next one).
+   */
+  const [dropAt, setDropAt] = useState<{ at: number; thumb: number } | null>(null);
   const [thumbW, setThumbW] = useState(storedThumbWidth);
   /** Bitmap width. Follows the slider after a short pause so dragging does not re-render every pixel. */
   const [renderW, setRenderW] = useState(thumbW);
@@ -521,12 +525,12 @@ export function PagesPanel({ doc, store, view, currentPage, sheets, scales, busy
   const pagesEditable = !store || hasFacet(store, 'fileSteps');
   const filesDragged = (e: React.DragEvent) => e.dataTransfer.types.includes('Files');
   const insertable = (f: File) => f.type === 'application/pdf' || /\.pdf$/i.test(f.name) || isCadFile(f) || isImageFile(f);
-  const dragFilesOver = (e: React.DragEvent, at: number) => {
+  const dragFilesOver = (e: React.DragEvent, at: number, thumb: number) => {
     e.preventDefault();
     e.stopPropagation();
     const accepted = pagesEditable && canInsertFiles;
     e.dataTransfer.dropEffect = accepted ? 'copy' : 'none';
-    setDropAt(accepted ? at : null);
+    setDropAt(accepted ? { at, thumb } : null);
   };
   const dropFiles = (e: React.DragEvent, at: number) => {
     e.preventDefault();
@@ -667,7 +671,7 @@ export function PagesPanel({ doc, store, view, currentPage, sheets, scales, busy
           if (dropAt === null) moveTo(count);
           setDropAt(null);
         }}
-        onDragOver={(e) => (filesDragged(e) ? dragFilesOver(e, count) : e.preventDefault())}
+        onDragOver={(e) => (filesDragged(e) ? dragFilesOver(e, count, count - 1) : e.preventDefault())}
       >
         {doc.pages.map((_, i) => (
           <Thumbnail
@@ -686,8 +690,8 @@ export function PagesPanel({ doc, store, view, currentPage, sheets, scales, busy
             onRename={(v) => onSetLabel([i], v)}
             active={i === currentPage}
             selected={selected.includes(i)}
-            dropBefore={dropAt === i}
-            dropAfter={dropAt === count && i === count - 1}
+            dropBefore={dropAt?.thumb === i && dropAt.at === i}
+            dropAfter={dropAt?.thumb === i && dropAt.at === i + 1}
             onClick={(e) => click(i, e)}
             onContextMenu={(e) => menu(i, e)}
             renameTick={rename?.page === i ? rename.tick : 0}
@@ -702,9 +706,9 @@ export function PagesPanel({ doc, store, view, currentPage, sheets, scales, busy
               setDropAt(null);
             }}
             onDragOver={(e) => {
-              if (filesDragged(e)) return dragFilesOver(e, dropIndexOver(e, i));
+              if (filesDragged(e)) return dragFilesOver(e, dropIndexOver(e, i), i);
               e.preventDefault();
-              setDropAt(dropIndexOver(e, i));
+              setDropAt({ at: dropIndexOver(e, i), thumb: i });
             }}
             onDrop={(e) => {
               if (filesDragged(e)) return dropFiles(e, dropIndexOver(e, i));
