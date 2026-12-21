@@ -16,7 +16,7 @@ import { stampLayout, stampTick } from './stamp';
 import { TYPE_INFO } from './types';
 import { boundsOf, bulgeToCubic, contentBox, expandCurves, isImageType, isMeasureKind, isTextType, markerSize, markupBounds, markupLabel, MITER_LIMIT, rotatePoint, rotationCentre, threadReplies, type CubicCurve, type Markup, type MarkupStyle, type MarkupType, type Point, type Reply, type StatusChange } from './model';
 import { baseTextStyle, spansOf, styleRuns } from './textSpans';
-import { brokenAroundLabels, dimensionText, drawnLabels, labelBox, lineGap, measurementLabel, segmentLabels, textBaselineOffset, textBoxLines, totalShown } from './render';
+import { brokenAroundLabels, dimensionText, drawnLabels, labelBox, labelLeaders, leaderWidth, lineGap, measurementLabel, segmentLabels, textBaselineOffset, textBoxLines, totalShown } from './render';
 import { hatchDraw, resolveHatch, type HatchDraw } from './hatches';
 import { blendsFillOnly, dashPattern, HATCH_PATTERNS, pdfBlendName, labelStyle, lineEnds, styleCapabilities, textColor, type LineEnding } from './style';
 import { daFontName, fontKeyword, fontPermissions, isNamedFont, isTrueTypeOutline, type FontKeyword } from './fonts';
@@ -747,6 +747,18 @@ function appearance(ctx: Ctx, m: Markup, rect: [number, number, number, number])
     resources.ColorSpace = { CsH: ['Pattern', 'DeviceRGB'] };
   }
 
+  // Leaders from moved labels to what they measure, under the labels.
+  {
+    const font = ctx.fonts.get(standardFont(style, true))!;
+    const { size } = labelStyle(m);
+    const leaders = labelLeaders(m, ctx.scale, (t) => font.widthOfTextAtSize(safeText(font, t), size));
+    if (leaders.length) {
+      const [sr, sg, sb] = rgb(style.stroke);
+      ops.push(`/GS0 gs ${fmt(sr)} ${fmt(sg)} ${fmt(sb)} RG ${fmt(leaderWidth(style.width))} w [] 0 d`);
+      for (const [a, b] of leaders) ops.push(`${fmt(a[0])} ${fmt(a[1])} m ${fmt(b[0])} ${fmt(b[1])} l`);
+      ops.push('S');
+    }
+  }
   for (const label of drawnLabels(m, ctx.scale)) {
     const font = ctx.fonts.get(standardFont(style, true))!;
     const { size, background } = labelStyle(m);

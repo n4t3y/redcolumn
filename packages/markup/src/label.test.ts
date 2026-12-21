@@ -7,7 +7,7 @@ import { exportWithAnnotations } from './export.ts';
 import { importAnnotations, type ImportableAnnotation } from './import.ts';
 import { DEFAULT_STYLES, type Markup } from './model.ts';
 import { readPdfExtras } from './pdfExtras.ts';
-import { drawnLabels, labelMoveKnob, measurementLabel, segmentLabels, totalShown } from './render.ts';
+import { drawnLabels, labelLeaders, labelMoveKnob, measurementLabel, segmentLabels, totalShown } from './render.ts';
 import { flip, scaledAbout } from './arrange.ts';
 import { reversedMarkup, rotationAbout, transformMarkup } from './cad.ts';
 
@@ -169,4 +169,46 @@ test('a polylength saved with its total off: Revu flags, no total in its appeara
   const { markups } = importAnnotations(0, found, undefined, await readPdfExtras(bytes));
   assert.equal(markups.find((m) => m.id === 'p8')?.style.showTotalLabel, false);
   assert.equal(markups.find((m) => m.id === 'p7')?.style.showTotalLabel, undefined);
+});
+
+test('a moved polylength label gets a leader from its box edge to what it measures', () => {
+  // 100 m along, then 100 m down (1 m per point); text 5 points a character, 10 pt: each '100 m' or
+  // '200 m' box is 5 × 5 + 0.6 × 10 = 31 wide and 1.2 × 10 + 0.2 × 10 = 14 high.
+  const metres = { metersPerPoint: 1, unit: 'm', label: '1:1' } as never;
+  const widthOf = (s: string) => s.length * 5;
+  const m = base({ id: 'p9', type: 'polylength', points: [[0, 0], [100, 0], [100, 100]] });
+  const style = { ...m.style, fontSize: 10 };
+  // Not moved: no leaders.
+  assert.deepEqual(labelLeaders({ ...m, style }, metres, widthOf), []);
+
+  // The total's home is halfway along the path, (100, 0); moved by (60, 50) it is centred at (160, 50).
+  // The path's nearest point is (100, 50) on the second segment, straight to its left: the leader
+  // leaves the box's left edge, 31 / 2 = 15.5 from the centre, at (144.5, 50).
+  // The first segment's label, moved 40 up from (50, 0) to (50, -40): nearest point (50, 0), leaving the
+  // box's bottom edge 14 / 2 = 7 below the centre, at (50, -33).
+  const moved = { ...m, style: { ...style, labelShift: [60, 50] as [number, number], segmentLabelShifts: [[0, -40], null] as ([number, number] | null)[] } };
+  assert.deepEqual(labelLeaders(moved, metres, widthOf), [
+    [[144.5, 50], [100, 50]],
+    [[50, -33], [50, 0]],
+  ]);
+
+  // Moved only a little (15 up: the line is 15 - 7 = 8 clear of the box, under a text height): none.
+  assert.deepEqual(labelLeaders({ ...m, style: { ...style, segmentLabelShifts: [[0, -15], null] } }, metres, widthOf), []);
+  // A hidden total draws no leader; its segments' still do.
+  assert.deepEqual(labelLeaders({ ...moved, style: { ...moved.style, showTotalLabel: false } }, metres, widthOf), [[[50, -33], [50, 0]]]);
+  // Other measurements are left alone.
+  assert.deepEqual(labelLeaders({ ...moved, type: 'perimeter' }, metres, widthOf), []);
+});
+
+test('a moved polylength label’s leader is drawn into the saved appearance', async () => {
+  const still = base({ id: 'p10', type: 'polylength', points: [[20, 20], [120, 20], [120, 120]] });
+  const moved = base({ id: 'p11', type: 'polylength', points: [[20, 200], [120, 200], [120, 300]], style: { ...DEFAULT_STYLES.polylength, segmentLabelShifts: [[0, -40], null] } });
+  const bytes = await exportWithAnnotations(await blank(), [still, moved]);
+  await assertValidPdf(bytes, 'polylength label leader');
+  const out = await PDFDocument.load(bytes);
+  const annots = out.getPage(0).node.Annots()!.asArray().map((r) => out.context.lookup(r, PDFDict));
+  const ap = (id: string) => new TextDecoder('latin1').decode(decodePdfStream(annots.find((a) => text(a, 'NM') === id)!.lookup(PDFName.of('AP'), PDFDict).lookup(PDFName.of('N')) as PDFRawStream));
+  // The leader ends on the first segment's middle, (70, 200) in page space.
+  assert.match(ap('p11'), / m 70 200 l\b/);
+  assert.doesNotMatch(ap('p10'), / m 70 20 l\b/);
 });
