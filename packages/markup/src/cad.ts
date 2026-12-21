@@ -2,11 +2,12 @@
 // fillet, chamfer, join, explode, mirror, rotate, align, arrays, divide and stretch. Paths are
 // lists of points; the web app's tools pick what to work on and apply the results.
 import { arcPoints as arcSegmentPoints, bulgeThrough } from '@nb/measure';
+import type { MarkupStyle } from './model';
+import { lineEnds } from './style';
 import { flatten, markupShape } from './geometry';
 import type { Axis } from './arrange';
-import { boundsOf, labelShiftsMapped, outlinePoints, rotatePoint, rotationCentre, ROTATABLE, isImageType, isTextType, type Markup, type MarkupStyle, type MarkupType, type Point, type Rect } from './model';
+import { boundsOf, labelShiftsMapped, outlinePoints, rotatePoint, rotationCentre, ROTATABLE, isImageType, isTextType, type Markup, type MarkupType, type Point, type Rect } from './model';
 import { TYPE_INFO } from './types';
-import { lineEnds } from './style';
 
 type Pt = readonly [number, number];
 
