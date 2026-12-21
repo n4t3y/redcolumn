@@ -1460,6 +1460,8 @@ function annotationDict(ctx: Ctx, source: Markup): PDFDict {
         Measure: measureDict(ctx.scale),
         ...(REVU_MEASUREMENT_TYPES[m.type] ? { MeasurementTypes: REVU_MEASUREMENT_TYPES[m.type] } : {}),
         ...revuCaption(m),
+        // Total turned off: no value ticked (128); Show Segment Values as its side lengths are.
+        ...(m.type === 'area' && !totalShown(m) ? { MeasurementTypes: 128, Segments: m.style.showSegmentLabels === true } : {}),
         ...revuDepth(m, ctx.scale),
         // Cutouts as Bluebeam records them, so it measures them too.
         ...(holes.length ? { Cutouts: holes.map((h) => flat(h.map((p) => apply(matrix, p)))) } : {}),

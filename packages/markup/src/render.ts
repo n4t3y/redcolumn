@@ -376,9 +376,9 @@ export function segmentLabels(m: Markup, scale: Scale = DEFAULT_SCALE): MeasureL
 /** A label leader's line width: thinner than the markup's line, but always visible. */
 export const leaderWidth = (width: number) => Math.max(0.5, Math.min(1, width * 0.75));
 
-/** False for a Polylength whose total is turned off (`showTotalLabel`); its segment lengths can still show. */
+/** False for a Polylength or Area whose total is turned off (`showTotalLabel`); its segment or side lengths can still show. */
 export function totalShown(m: Pick<Markup, 'type' | 'style'>): boolean {
-  return !(m.type === 'polylength' && m.style.showTotalLabel === false);
+  return !((m.type === 'polylength' || m.type === 'area') && m.style.showTotalLabel === false);
 }
 
 /** The labels drawn on a measurement: its total (unless turned off) and its segments' lengths. None while its label is hidden. */
