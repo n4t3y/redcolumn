@@ -5,9 +5,9 @@ import { decodePdfStream } from './inflateBounded.ts';
 import { assertValidPdf } from '../test/qpdf.ts';
 import { exportWithAnnotations } from './export.ts';
 import { importAnnotations, type ImportableAnnotation } from './import.ts';
-import { DEFAULT_STYLES, type Markup } from './model.ts';
+import { DEFAULT_STYLES, type Markup, type Point } from './model.ts';
 import { readPdfExtras } from './pdfExtras.ts';
-import { drawnLabels, labelLeaders, labelMoveKnob, measurementLabel, segmentLabels, totalShown } from './render.ts';
+import { drawnLabels, labelHit, labelLeaders, labelMoveKnob, measurementLabel, segmentLabels, totalShown } from './render.ts';
 import { flip, scaledAbout } from './arrange.ts';
 import { reversedMarkup, rotationAbout, transformMarkup } from './cad.ts';
 
@@ -215,4 +215,27 @@ test('a moved polylength label’s leader is drawn into the saved appearance', a
   // The leader ends on the first segment's middle, (70, 200) in page space.
   assert.match(ap('p11'), / m 70 200 l\b/);
   assert.doesNotMatch(ap('p10'), / m 70 20 l\b/);
+});
+
+test('a click on a moved label is a click on its measurement', () => {
+  // As above: text 5 points a character at 10 pt, so a '100 m' or '200 m' box is 31 wide and 14 high.
+  const metres = { metersPerPoint: 1, unit: 'm', label: '1:1' } as never;
+  const widthOf = (s: string) => s.length * 5;
+  const m = base({ id: 'p12', type: 'polylength', points: [[0, 0], [100, 0], [100, 100]] });
+  const style = { ...m.style, fontSize: 10, labelShift: [60, 50] as [number, number], segmentLabelShifts: [[0, -40], [40, 0]] as [number, number][] };
+  const moved = { ...m, style };
+  const hit = (p: Point, mk: Markup = moved) => labelHit(mk, p, metres, 0, widthOf);
+  // The first segment's length, moved to (50, -40): its box runs x 34.5 to 65.5, y -47 to -33.
+  assert.ok(hit([50, -40]));
+  assert.ok(hit([60, -35]));
+  assert.equal(hit([70, -40]), false, '20 right of the middle: past 15.5');
+  // The second segment runs down the page, so its length is turned a quarter: moved to (140, 50), its
+  // 31 runs along y (34.5 to 65.5) and its 14 along x (133 to 147).
+  assert.ok(hit([140, 62]), '12 along: inside 15.5');
+  assert.equal(hit([132, 50]), false, '8 across: past 7');
+  // The total, moved from halfway along the path (100, 0) to (160, 50).
+  assert.ok(hit([160, 50]));
+  assert.equal(hit([160, 50], { ...moved, style: { ...style, showTotalLabel: false } }), false, 'a hidden total is not there to click');
+  // Nothing is hit with the labels hidden.
+  assert.equal(hit([50, -40], { ...moved, style: { ...style, showLabel: false } }), false);
 });
