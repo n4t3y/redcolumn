@@ -8373,6 +8373,11 @@ export function App() {
           ? [{ label: seg.curved ? msg('Convert to Line') : msg('Convert to Arc'), disabled: ro || theirs || !!first.locked, onClick: () => c.tools.setSegmentCurve(first.id, seg.segment, !seg.curved, seg.hole) } as MenuEntry]
           : [];
       })(),
+      // Right-click on a Polylength's inner vertex: two Polylengths that meet there, each with its own total.
+      ...(() => {
+        const vertex = one && at && first.type === 'polylength' ? c.tools.splitVertexAt(first.id, at) : -1;
+        return vertex >= 0 ? [{ label: msg('Split at Vertex'), disabled: ro || theirs || !!first.locked, onClick: () => c.tools.splitAtVertex(first.id, vertex) } as MenuEntry] : [];
+      })(),
       ...(one && isTextType(first.type) ? [{ label: msg('Edit Text'), disabled: ro || theirs || !!first.locked, onClick: () => setEditingText(first.id) }] : []),
       ...(one && first.type === 'table' ? tableItems(first) : []),
       // A count or an open line carries on from where it stopped (a line from the end nearest the click).

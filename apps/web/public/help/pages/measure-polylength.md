@@ -36,3 +36,4 @@ Select the measurement, then:
 | Remove a corner | Hold [[Shift]] (or [[Alt]]) and click its handle. |
 | Make a corner smooth, or sharp again | Hold [[Ctrl]] and click its handle. A smooth corner curves through the corner from its neighbours; the two ends of a path have only one section, so they stay as they are. |
 | Curve a section | Right-click it › **Convert to Arc** (**Convert to Line** straightens it), or hold [[Alt]] and drag the knob in the middle of the section. |
+| Split into two | Right-click a corner › **Split at Vertex**. The path becomes two polylengths that meet at that corner, each showing its own total. The first keeps the original's comments and status; arrowheads stay at the outer ends. ([[Ctrl+Z]] joins them again.) |

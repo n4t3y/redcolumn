@@ -4,8 +4,9 @@
 import { arcPoints as arcSegmentPoints, bulgeThrough } from '@nb/measure';
 import { flatten, markupShape } from './geometry';
 import type { Axis } from './arrange';
-import { boundsOf, labelShiftsMapped, outlinePoints, rotatePoint, rotationCentre, ROTATABLE, isImageType, isTextType, type Markup, type MarkupType, type Point, type Rect } from './model';
+import { boundsOf, labelShiftsMapped, outlinePoints, rotatePoint, rotationCentre, ROTATABLE, isImageType, isTextType, type Markup, type MarkupStyle, type MarkupType, type Point, type Rect } from './model';
 import { TYPE_INFO } from './types';
+import { lineEnds } from './style';
 
 type Pt = readonly [number, number];
 
@@ -511,6 +512,42 @@ export function explodeSegments(m: Markup): { a: Point; b: Point; bulge: number 
   const n = closed ? pts.length : pts.length - 1;
   for (let i = 0; i < n; i++) out.push({ a: copy(pts[i]!), b: copy(pts[(i + 1) % pts.length]!), bulge: m.bulges?.[i] ?? 0 });
   return out;
+}
+
+/** True if a Polylength can be split at its vertex `index`: one with a segment on each side of it. */
+export function canSplitAtVertex(m: Pick<Markup, 'type' | 'points'>, index: number): boolean {
+  return m.type === 'polylength' && Number.isInteger(index) && index > 0 && index < m.points.length - 1;
+}
+
+/**
+ * Split at Vertex: a Polylength as two that meet at vertex `index`, the first's edits and the second's
+ * fields. Each part keeps its own segments' curves and dragged segment labels; the total's dragged
+ * label goes back to its own run, and line endings stay at the path's outer ends (as Break leaves
+ * them). Each total is measured from its own points. Null where `canSplitAtVertex` is false.
+ */
+export function splitAtVertex(m: Markup, index: number): [first: Partial<Markup>, second: Partial<Markup>] | null {
+  if (!canSplitAtVertex(m, index)) return null;
+  const segments = m.points.length - 1;
+  const part = <T>(list: readonly T[] | undefined, from: number, to: number): T[] | undefined => (list?.length === segments ? list.slice(from, to) : undefined);
+  const ends = TYPE_INFO[m.type].ends;
+  const [start, end] = lineEnds(m);
+  const style = (from: number, to: number, caps: Pick<MarkupStyle, 'startCap' | 'endCap'>): MarkupStyle => {
+    const { labelShift: _total, segmentLabelShifts: _segments, ...rest } = m.style;
+    const shifts = part(m.style.segmentLabelShifts, from, to);
+    return { ...rest, ...(ends ? caps : {}), ...(shifts ? { segmentLabelShifts: shifts } : {}) };
+  };
+  const bulges = (from: number, to: number) => {
+    const b = part(m.bulges, from, to);
+    return b?.some(Boolean) ? b : undefined;
+  };
+  const curves = (from: number, to: number) => {
+    const c = part(m.curves, from, to);
+    return c?.some(Boolean) ? c : undefined;
+  };
+  return [
+    { points: m.points.slice(0, index + 1).map(copy), bulges: bulges(0, index), curves: curves(0, index), style: style(0, index, { startCap: start, endCap: 'none' }) },
+    { points: m.points.slice(index).map(copy), bulges: bulges(index, segments), curves: curves(index, segments), style: style(index, segments, { startCap: 'none', endCap: end }) },
+  ];
 }
 
 /** The point midway along a curved segment (for an Arc markup through it). */

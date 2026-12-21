@@ -21,6 +21,8 @@ import {
   canCloud,
   reversedMarkup,
   explodeSegments,
+  canSplitAtVertex,
+  splitAtVertex,
   joinPaths,
   bulgeMidpoint,
   eraseStroke,
@@ -1708,6 +1710,39 @@ export class MarkupTools implements ViewerOverlay {
     store.checkpoint();
     store.update(id, withRingBulge(m, segment, curved ? sign * DEFAULT_BULGE : 0, hole));
     store.checkpoint();
+  }
+
+  /** Which of a Polylength's inner vertices is under a page point (within the usual reach), for Split at Vertex; -1 for none. */
+  splitVertexAt(id: string, pt: Point): number {
+    const m = this.store?.get(id);
+    if (!m || m.type !== 'polylength') return -1;
+    const reach = (this.hitPx * 1.5) / this.viewer.zoomFor(m.pageIndex);
+    let best = -1;
+    let bestD = reach;
+    m.points.forEach(([x, y], i) => {
+      const d = Math.hypot(x - pt[0], y - pt[1]);
+      if (d <= bestD && canSplitAtVertex(m, i)) [best, bestD] = [i, d];
+    });
+    return best;
+  }
+
+  /** Right-click › Split at Vertex: a Polylength becomes two meeting at vertex `index`, both selected. One undo step. */
+  splitAtVertex(id: string, index: number): boolean {
+    const store = this.store;
+    const m = store?.get(id);
+    if (!store || store.readOnly || !m || this.frozen(m) || !store.mayEdit(m)) return false;
+    const parts = splitAtVertex(m, index);
+    if (!parts) return false;
+    const [first, second] = parts;
+    const other = this.cadContext(m.pageIndex, false).clone(m, { ...second, groupId: m.groupId });
+    store.checkpoint();
+    store.batch(() => {
+      store.update(m.id, first);
+      store.add(other);
+    });
+    store.checkpoint();
+    this.setState({ selected: new Set([m.id, other.id]) });
+    return true;
   }
 
   /** The markup under a screen position (for context menus), or undefined. */

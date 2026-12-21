@@ -2063,6 +2063,10 @@ msgid "Spaces"
 msgstr "Räume"
 
 #: apps/web/src/App.tsx
+msgid "Split at Vertex"
+msgstr ""
+
+#: apps/web/src/App.tsx
 msgid "Split Cell"
 msgstr "Zelle teilen"
 
