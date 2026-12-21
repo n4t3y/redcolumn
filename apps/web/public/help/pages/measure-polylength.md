@@ -38,4 +38,4 @@ Select the measurement, then:
 | Join two into one | Snap the end of one polylength onto the end of the other, select both ([[Ctrl]]-click), then right-click either › **Join**. They become one polylength measuring the whole run. |
 | Make a corner smooth, or sharp again | Hold [[Ctrl]] and click its handle. A smooth corner curves through the corner from its neighbours; the two ends of a path have only one section, so they stay as they are. |
 | Curve a section | Right-click it › **Convert to Arc** (**Convert to Line** straightens it), or hold [[Alt]] and drag the knob in the middle of the section. |
-| Move a length out of the way | Drag a section's length, or the knob under the total. Moved clear of the line, it gets a thin leader back to its section (the total's to the nearest point of the path). |
+| Move a length out of the way | Drag a section's length, or the knob under the total. Moved clear of the line, it gets a thin leader back to the middle of its section (the total's to the nearest point of the path). |
