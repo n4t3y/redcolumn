@@ -45,9 +45,11 @@ export function bluebeamLabelLook(shape: Shape, r: PdfDictValue, toPage: (x: num
   // A polylength's own Show Segment Values switch.
   const ownSegments = type === 'polylength' && typeof r.Segments === 'boolean' ? r.Segments : undefined;
   if (ownSegments === false) look.showSegmentLabels = false;
-  // No value ticked but Show Segment Values on: a polylength shows its segments' lengths without the total.
-  const noTotal = type === 'polylength' && r.Cap !== false && r.MeasurementTypes === 128 && ownSegments === true;
+  // No value ticked but Show Segment Values on: a polylength shows its segments' lengths, an area its
+  // sides', without the total.
+  const noTotal = (type === 'polylength' || type === 'area') && r.Cap !== false && r.MeasurementTypes === 128 && r.Segments === true;
   if (noTotal) look.showTotalLabel = false;
+  if (noTotal && type === 'area') look.showSegmentLabels = true;
   const draw = dict(r.APDraw);
   if (!draw) return look;
   const texts = arr(draw.Texts).map((t) => {
@@ -83,7 +85,8 @@ export function bluebeamLabelLook(shape: Shape, r: PdfDictValue, toPage: (x: num
   // With the total off, every text drawn is a segment's (or a label line).
   if (noTotal) {
     const labels = captionLines.slice(0, -1).filter(Boolean);
-    look.segmentLabelShifts = segmentShifts(shape, texts.filter((t) => !labels.includes(t.text.trim())), points.length - 1, false) ?? undefined;
+    const closed = type === 'area';
+    look.segmentLabelShifts = segmentShifts(shape, texts.filter((t) => !labels.includes(t.text.trim())), closed ? points.length : points.length - 1, closed) ?? undefined;
     if (!look.segmentLabelShifts) delete look.segmentLabelShifts;
     return look;
   }

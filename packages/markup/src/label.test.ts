@@ -216,3 +216,24 @@ test('a moved polylength label’s leader is drawn into the saved appearance', a
   assert.match(ap('p11'), / m 70 200 l\b/);
   assert.doesNotMatch(ap('p10'), / m 70 20 l\b/);
 });
+
+test('an area with its total turned off draws only its side lengths, and is saved for Revu that way', async () => {
+  // A 100 × 50 rectangle on 1 m per point: sides 100, 50, 100, 50 m; 5,000 m² inside.
+  const metres = { metersPerPoint: 1, unit: 'm', label: '1:1' } as never;
+  const m = base({ id: 'a1', type: 'area', points: [[20, 20], [120, 20], [120, 70], [20, 70]], style: { ...DEFAULT_STYLES.area, showSegmentLabels: true } });
+  assert.equal(drawnLabels(m, metres).length, 5, 'the total and four sides');
+  const noTotal = { ...m, style: { ...m.style, showTotalLabel: false } };
+  assert.equal(totalShown(noTotal), false);
+  assert.deepEqual(drawnLabels(noTotal, metres).map((l) => l.text), ['100 m', '50 m', '100 m', '50 m']);
+  assert.ok(measurementLabel(noTotal, metres), 'the value is still the measurement');
+
+  const bytes = await exportWithAnnotations(await blank(), [noTotal, { ...m, id: 'a2', points: [[20, 200], [120, 200], [120, 250], [20, 250]] }]);
+  await assertValidPdf(bytes, 'area total off');
+  const out = await PDFDocument.load(bytes);
+  const annots = out.getPage(0).node.Annots()!.asArray().map((r) => out.context.lookup(r, PDFDict));
+  const dictOf = (id: string) => annots.find((a) => text(a, 'NM') === id)!;
+  // Revu's area value is 129; with the total off, no value (128) and Show Segment Values on.
+  assert.equal(dictOf('a2').lookupMaybe(PDFName.of('MeasurementTypes'), PDFNumber)?.asNumber(), 129);
+  assert.equal(dictOf('a1').lookupMaybe(PDFName.of('MeasurementTypes'), PDFNumber)?.asNumber(), 128);
+  assert.equal(dictOf('a1').lookupMaybe(PDFName.of('Segments'), PDFBool)?.asBoolean(), true);
+});
