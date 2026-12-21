@@ -284,7 +284,7 @@ export interface MarkupStyle {
   /** Polylengths: label each segment's length as well as the total (default shown; false shows only the total). */
   showSegmentLabels?: boolean;
   /**
-   * Polylengths: draw the total (default shown; false shows only the segment lengths). The value is
+   * Polylengths and areas: draw the total (default shown; false shows only the segment or side lengths). The value is
    * still the markup's measurement: lists, /Contents and exports keep it.
    */
   showTotalLabel?: boolean;
