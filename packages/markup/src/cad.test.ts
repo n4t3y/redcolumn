@@ -14,6 +14,7 @@ import {
   edgesOf,
   explodeSegments,
   canSplitAtVertex,
+  nearestSplitVertex,
   splitAtVertex,
   extendPath,
   joinPaths,
@@ -367,7 +368,7 @@ test('rotate and mirror turn an elliptical arc as drawn, its ends going where th
   assert.equal(mirrored.style.endCap, 'none');
 });
 
-test('Split at Vertex: a polylength becomes two that meet at the vertex, each with its own total', () => {
+test('Split: a polylength becomes two that meet at the vertex, each with its own total', () => {
   // Segments 30, 40 and 70 long (a 30-40-50 corner then a straight run): 140 in all.
   const m = markup('polylength', [[0, 0], [30, 0], [30, 40], [100, 40]], {
     bulges: [0, 0.5, 0],
@@ -398,7 +399,7 @@ test('Split at Vertex: a polylength becomes two that meet at the vertex, each wi
   assert.equal(measurementLabel({ ...m, ...b }, metres)!.text, '110 m');
 });
 
-test('Split at Vertex: only a polylength\u2019s inner vertices', () => {
+test('Split: only a polylength\u2019s inner vertices', () => {
   const m = markup('polylength', [[0, 0], [30, 0], [30, 40]]);
   assert.equal(splitAtVertex(m, 0), null, 'the start');
   assert.equal(splitAtVertex(m, 2), null, 'the end');
@@ -410,4 +411,14 @@ test('Split at Vertex: only a polylength\u2019s inner vertices', () => {
   const [first, second] = splitAtVertex({ ...m, curves: [curve, null] }, 1)!;
   assert.deepEqual(first.curves, [curve]);
   assert.equal(second.curves, undefined);
+});
+
+test('Split: at the inner vertex nearest the right-click, wherever on the line it was', () => {
+  // Inner vertices (30, 0) and (30, 40); the ends (0, 0) and (100, 40) are never picked.
+  const m = markup('polylength', [[0, 0], [30, 0], [30, 40], [100, 40]]);
+  assert.equal(nearestSplitVertex(m, [10, 0]), 1, '20 from (30, 0), 44.7 from (30, 40)');
+  assert.equal(nearestSplitVertex(m, [30, 25]), 2, '25 from (30, 0), 15 from (30, 40)');
+  assert.equal(nearestSplitVertex(m, [95, 40]), 2, 'near the end: its neighbour, the only inner vertex near');
+  assert.equal(nearestSplitVertex(markup('polylength', [[0, 0], [30, 0]]), [15, 0]), -1, 'one segment: nothing to split');
+  assert.equal(nearestSplitVertex(markup('polyline', [[0, 0], [30, 0], [30, 40]]), [30, 0]), -1);
 });

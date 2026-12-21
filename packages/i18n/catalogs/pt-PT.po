@@ -2063,10 +2063,6 @@ msgid "Spaces"
 msgstr "Espaços"
 
 #: apps/web/src/App.tsx
-msgid "Split at Vertex"
-msgstr ""
-
-#: apps/web/src/App.tsx
 msgid "Split Cell"
 msgstr "Dividir célula"
 
@@ -5163,7 +5159,7 @@ msgstr "Assinatura"
 msgid "Signs each file with a Digital ID (certifying it if asked), with an optional seal or signature picture and a trusted time stamp."
 msgstr "Assina cada ficheiro com uma identidade digital (certificando-o, se pedido), com uma imagem de selo ou assinatura opcional e um carimbo de data/hora fidedigno."
 
-#: apps/web/src/components/BatchDialog.tsx apps/web/src/components/Ribbon.tsx
+#: apps/web/src/App.tsx apps/web/src/components/BatchDialog.tsx apps/web/src/components/Ribbon.tsx
 msgid "Split"
 msgstr "Dividir"
 

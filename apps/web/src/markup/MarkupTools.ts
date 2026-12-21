@@ -21,7 +21,7 @@ import {
   canCloud,
   reversedMarkup,
   explodeSegments,
-  canSplitAtVertex,
+  nearestSplitVertex,
   splitAtVertex,
   joinPaths,
   bulgeMidpoint,
@@ -1712,21 +1712,13 @@ export class MarkupTools implements ViewerOverlay {
     store.checkpoint();
   }
 
-  /** Which of a Polylength's inner vertices is under a page point (within the usual reach), for Split at Vertex; -1 for none. */
+  /** The Polylength's inner vertex nearest a page point, where right-click › Split splits it; -1 for none. */
   splitVertexAt(id: string, pt: Point): number {
     const m = this.store?.get(id);
-    if (!m || m.type !== 'polylength') return -1;
-    const reach = (this.hitPx * 1.5) / this.viewer.zoomFor(m.pageIndex);
-    let best = -1;
-    let bestD = reach;
-    m.points.forEach(([x, y], i) => {
-      const d = Math.hypot(x - pt[0], y - pt[1]);
-      if (d <= bestD && canSplitAtVertex(m, i)) [best, bestD] = [i, d];
-    });
-    return best;
+    return m ? nearestSplitVertex(m, pt) : -1;
   }
 
-  /** Right-click › Split at Vertex: a Polylength becomes two meeting at vertex `index`, both selected. One undo step. */
+  /** Right-click › Split: a Polylength becomes two meeting at vertex `index`, both selected. One undo step. */
   splitAtVertex(id: string, index: number): boolean {
     const store = this.store;
     const m = store?.get(id);

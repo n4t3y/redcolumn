@@ -519,8 +519,17 @@ export function canSplitAtVertex(m: Pick<Markup, 'type' | 'points'>, index: numb
   return m.type === 'polylength' && Number.isInteger(index) && index > 0 && index < m.points.length - 1;
 }
 
+/** The inner vertex of a Polylength nearest `p` (where right-click › Split splits it), or -1 where it has none. */
+export function nearestSplitVertex(m: Pick<Markup, 'type' | 'points'>, p: Pt): number {
+  let best = -1;
+  m.points.forEach((v, i) => {
+    if (canSplitAtVertex(m, i) && (best < 0 || dist(v, p) < dist(m.points[best]!, p))) best = i;
+  });
+  return best;
+}
+
 /**
- * Split at Vertex: a Polylength as two that meet at vertex `index`, the first's edits and the second's
+ * Split: a Polylength as two that meet at vertex `index`, the first's edits and the second's
  * fields. Each part keeps its own segments' curves and dragged segment labels; the total's dragged
  * label goes back to its own run, and line endings stay at the path's outer ends (as Break leaves
  * them). Each total is measured from its own points. Null where `canSplitAtVertex` is false.
