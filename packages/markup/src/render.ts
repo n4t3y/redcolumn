@@ -373,6 +373,9 @@ export function segmentLabels(m: Markup, scale: Scale = DEFAULT_SCALE): MeasureL
   });
 }
 
+/** A label leader's line width: thinner than the markup's line, but always visible. */
+export const leaderWidth = (width: number) => Math.max(0.5, Math.min(1, width * 0.75));
+
 /** False for a Polylength whose total is turned off (`showTotalLabel`); its segment lengths can still show. */
 export function totalShown(m: Pick<Markup, 'type' | 'style'>): boolean {
   return !(m.type === 'polylength' && m.style.showTotalLabel === false);
@@ -382,6 +385,55 @@ export function totalShown(m: Pick<Markup, 'type' | 'style'>): boolean {
 export function drawnLabels(m: Markup, scale: Scale = DEFAULT_SCALE): MeasureLabel[] {
   const whole = measurementLabel(m, scale);
   return whole ? [...(totalShown(m) ? [whole] : []), ...segmentLabels(m, scale)] : [];
+}
+
+/**
+ * Leaders from a Polylength's moved labels back to what they measure, each `[from, to]`: from the
+ * edge of the label's box to the nearest point of its own segment (the middle of a curved one's arc),
+ * or for the total, of the whole path. Only for a label that has been moved (`labelShift`,
+ * `segmentLabelShifts`) and now sits more than a text height clear of its line; a label still on
+ * or beside its line needs none. `widthOf` measures a line of label text.
+ */
+export function labelLeaders(m: Markup, scale: Scale | undefined, widthOf: (s: string) => number): [Point, Point][] {
+  if (m.type !== 'polylength' || m.points.length < 2) return [];
+  const { size } = labelStyle(m);
+  const nearest = (i: number, p: Point): Point => {
+    const [a, b] = [m.points[i]!, m.points[i + 1]!];
+    const bulge = m.bulges?.[i] ?? 0;
+    if (bulge) return bulgeMidpoint(a, b, bulge);
+    const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+    const len2 = dx * dx + dy * dy;
+    const t = len2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / len2)) : 0;
+    return [a[0] + dx * t, a[1] + dy * t];
+  };
+  /** From the label's box edge towards `to`, or null where `to` is within a text height of the box. */
+  const leader = (label: MeasureLabel, to: Point): [Point, Point] | null => {
+    const { w, h } = labelBox(label.lines, size, widthOf);
+    const [cos, sin] = [Math.cos(label.angle), Math.sin(label.angle)];
+    // `to` in the label's own frame (turned back by its angle).
+    const [gx, gy] = [to[0] - label.at[0], to[1] - label.at[1]];
+    const [lx, ly] = [gx * cos + gy * sin, -gx * sin + gy * cos];
+    if (Math.abs(lx) <= w / 2 + size && Math.abs(ly) <= h / 2 + size) return null;
+    // Where the line from the centre leaves the box.
+    const k = Math.min(lx ? w / 2 / Math.abs(lx) : Infinity, ly ? h / 2 / Math.abs(ly) : Infinity);
+    return [[label.at[0] + gx * k, label.at[1] + gy * k], to];
+  };
+  const out: [Point, Point][] = [];
+  const whole = measurementLabel(m, scale);
+  if (!whole) return out;
+  if (m.style.labelShift && totalShown(m)) {
+    const at = whole.at as Point;
+    const to = m.points.slice(0, -1).map((_, i) => nearest(i, at)).reduce((best, p) => (Math.hypot(p[0] - at[0], p[1] - at[1]) < Math.hypot(best[0] - at[0], best[1] - at[1]) ? p : best));
+    const l = leader(whole, to);
+    if (l) out.push(l);
+  }
+  const shifts = m.style.segmentLabelShifts;
+  segmentLabels(m, scale).forEach((label, i) => {
+    if (!shifts?.[i]) return;
+    const l = leader(label, nearest(i, label.at as Point));
+    if (l) out.push(l);
+  });
+  return out;
 }
 
 /**
@@ -803,6 +855,25 @@ export function drawMarkup(ctx: CanvasRenderingContext2D, m: Markup, zoom = Infi
         ctx.restore();
       }
     }
+  }
+  // Leaders from moved labels to what they measure, under the labels.
+  const leaders = labelLeaders(m, scale, (s) => {
+    ctx.font = cssFont(style, labelStyle(m).size, true);
+    return ctx.measureText(s).width;
+  });
+  if (leaders.length) {
+    ctx.save();
+    ctx.globalAlpha = strokeAlpha;
+    ctx.strokeStyle = style.stroke;
+    ctx.lineWidth = leaderWidth(style.width);
+    ctx.setLineDash([]);
+    ctx.beginPath();
+    for (const [a, b] of leaders) {
+      ctx.moveTo(a[0], a[1]);
+      ctx.lineTo(b[0], b[1]);
+    }
+    ctx.stroke();
+    ctx.restore();
   }
   for (const label of drawnLabels(m, scale)) {
     const { size, background } = labelStyle(m);
