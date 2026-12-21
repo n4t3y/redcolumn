@@ -1990,6 +1990,10 @@ msgstr "Mostrar na sessão"
 msgid "Show the panel names"
 msgstr "Mostrar os nomes dos painéis"
 
+#: apps/web/src/components/ToolBar.tsx
+msgid "Show the total length (turn off to show only the segment lengths)"
+msgstr ""
+
 #: apps/web/src/App.tsx
 msgid "Showing layers failed: {value}"
 msgstr "Falha ao mostrar camadas: {value}"

@@ -1990,6 +1990,10 @@ msgstr "In Sitzung anzeigen"
 msgid "Show the panel names"
 msgstr "Bereichsnamen anzeigen"
 
+#: apps/web/src/components/ToolBar.tsx
+msgid "Show the total length (turn off to show only the segment lengths)"
+msgstr ""
+
 #: apps/web/src/App.tsx
 msgid "Showing layers failed: {value}"
 msgstr "Einblenden der Ebenen fehlgeschlagen: {value}"

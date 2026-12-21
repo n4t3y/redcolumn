@@ -373,13 +373,24 @@ export function segmentLabels(m: Markup, scale: Scale = DEFAULT_SCALE): MeasureL
   });
 }
 
+/** False for a Polylength whose total is turned off (`showTotalLabel`); its segment lengths can still show. */
+export function totalShown(m: Pick<Markup, 'type' | 'style'>): boolean {
+  return !(m.type === 'polylength' && m.style.showTotalLabel === false);
+}
+
+/** The labels drawn on a measurement: its total (unless turned off) and its segments' lengths. None while its label is hidden. */
+export function drawnLabels(m: Markup, scale: Scale = DEFAULT_SCALE): MeasureLabel[] {
+  const whole = measurementLabel(m, scale);
+  return whole ? [...(totalShown(m) ? [whole] : []), ...segmentLabels(m, scale)] : [];
+}
+
 /**
  * Where the knob that drags a measurement's label (its total) sits: just under the text. None for a
  * Length or Dimension (their text has its own knobs, see `labelHandles`), a manual quantity (its tag is
  * the markup), a locked markup, or a hidden label.
  */
 export function labelMoveKnob(m: Markup): Point | null {
-  if (m.locked || m.type === 'manual' || dimensionLine(m)) return null;
+  if (m.locked || m.type === 'manual' || dimensionLine(m) || !totalShown(m)) return null;
   const label = measurementLabel(m);
   if (!label) return null;
   const size = m.style.fontSize ?? 10;
@@ -793,8 +804,7 @@ export function drawMarkup(ctx: CanvasRenderingContext2D, m: Markup, zoom = Infi
       }
     }
   }
-  const whole = measurementLabel(m, scale);
-  for (const label of whole ? [whole, ...segmentLabels(m, scale)] : []) {
+  for (const label of drawnLabels(m, scale)) {
     const { size, background } = labelStyle(m);
     ctx.font = cssFont(style, size, true);
     ctx.textAlign = 'center';

@@ -1238,6 +1238,18 @@ export function StyleControls({ tools, state, styleType: toolStyleType, textType
               {msg('Segment lengths')}
             </label>
           </PropLine>
+          <PropLine>
+            <label className="field" title={msg('Show the total length (turn off to show only the segment lengths)')}>
+              <input
+                type="checkbox"
+                disabled={!enabled || style.showLabel === false}
+                checked={!mixedOf('showTotalLabel', (v) => v ?? true) && style.showTotalLabel !== false}
+                ref={(el) => { if (el) el.indeterminate = mixedOf('showTotalLabel', (v) => v ?? true); }}
+                onChange={(e) => apply('polylength', { showTotalLabel: e.target.checked ? undefined : false })}
+              />
+              {msg('Total length')}
+            </label>
+          </PropLine>
         </Cluster>
       )}
       <Cluster id="Text" label={msg('Text')} kind="text" show={!!textStyle && !!textType && textCaps!.font}>
