@@ -389,8 +389,8 @@ export function drawnLabels(m: Markup, scale: Scale = DEFAULT_SCALE): MeasureLab
 
 /**
  * Leaders from a Polylength's moved labels back to what they measure, each `[from, to]`: from the
- * edge of the label's box to the nearest point of its own segment (the middle of a curved one's arc),
- * or for the total, of the whole path. Only for a label that has been moved (`labelShift`,
+ * edge of the label's box to the middle of its own segment (of the arc, for a curved one), or for
+ * the total, to the nearest point of the path. Only for a label that has been moved (`labelShift`,
  * `segmentLabelShifts`) and now sits more than a text height clear of its line; a label still on
  * or beside its line needs none. `widthOf` measures a line of label text.
  */
@@ -430,7 +430,10 @@ export function labelLeaders(m: Markup, scale: Scale | undefined, widthOf: (s: s
   const shifts = m.style.segmentLabelShifts;
   segmentLabels(m, scale).forEach((label, i) => {
     if (!shifts?.[i]) return;
-    const l = leader(label, nearest(i, label.at as Point));
+    // To the segment's middle (its arc's, when curved), wherever along it the text was slid.
+    const [a, b] = [m.points[i]!, m.points[i + 1]!];
+    const bulge = m.bulges?.[i] ?? 0;
+    const l = leader(label, bulge ? bulgeMidpoint(a, b, bulge) : [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]);
     if (l) out.push(l);
   });
   return out;

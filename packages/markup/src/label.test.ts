@@ -194,6 +194,10 @@ test('a moved polylength label gets a leader from its box edge to what it measur
 
   // Moved only a little (15 up: the line is 15 - 7 = 8 clear of the box, under a text height): none.
   assert.deepEqual(labelLeaders({ ...m, style: { ...style, segmentLabelShifts: [[0, -15], null] } }, metres, widthOf), []);
+  // Slid along its segment as well (60 right, 40 up, to (110, -40)), the leader still goes to the
+  // segment's middle, (50, 0): 60 left and 40 down, it leaves the box's bottom edge first (7 / 40 of the
+  // way, before 15.5 / 60), at (110 - 60 × 7 / 40, -40 + 7) = (99.5, -33).
+  assert.deepEqual(labelLeaders({ ...m, style: { ...style, segmentLabelShifts: [[60, -40], null] } }, metres, widthOf), [[[99.5, -33], [50, 0]]]);
   // A hidden total draws no leader; its segments' still do.
   assert.deepEqual(labelLeaders({ ...moved, style: { ...moved.style, showTotalLabel: false } }, metres, widthOf), [[[50, -33], [50, 0]]]);
   // Other measurements are left alone.
