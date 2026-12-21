@@ -13,6 +13,9 @@ import {
   divisionPoints,
   edgesOf,
   explodeSegments,
+  canSplitAtVertex,
+  nearestSplitVertex,
+  splitAtVertex,
   extendPath,
   joinPaths,
   lengthenPath,
@@ -34,6 +37,7 @@ import {
 import { bulgeThrough } from '@nb/measure';
 import { DEFAULT_STYLES, rotatePoint, rotationCentre, type Markup, type MarkupType, type Point } from './model.ts';
 import { ellipticalArcPoints } from './geometry.ts';
+import { measurementLabel } from './render.ts';
 
 function markup(type: MarkupType, points: Point[], extra: Partial<Markup> = {}): Markup {
   return { id: type, type, pageIndex: 0, points, style: { ...DEFAULT_STYLES[type] }, status: 'none', author: '', createdAt: 0, modifiedAt: 0, ...extra };
@@ -382,4 +386,59 @@ test('rotate and mirror turn an elliptical arc as drawn, its ends going where th
   assert.ok(nearPts(ends(mirrored), [[-10, 0], [-20, 5]]), `${ends(mirrored)}`);
   assert.equal(mirrored.style.startCap, 'openArrow');
   assert.equal(mirrored.style.endCap, 'none');
+});
+
+test('Split: a polylength becomes two that meet at the vertex, each with its own total', () => {
+  // Segments 30, 40 and 70 long (a 30-40-50 corner then a straight run): 140 in all.
+  const m = markup('polylength', [[0, 0], [30, 0], [30, 40], [100, 40]], {
+    bulges: [0, 0.5, 0],
+    style: { ...DEFAULT_STYLES.polylength, startCap: 'filledArrow', endCap: 'openArrow', labelShift: [5, 5], segmentLabelShifts: [[1, 1], null, [3, 3]] },
+  });
+  const [first, second] = splitAtVertex(m, 2)!;
+  // Up to vertex 2: the first two segments (30 straight, then the curved one); from it, the last.
+  assert.deepEqual(first.points, [[0, 0], [30, 0], [30, 40]]);
+  assert.deepEqual(second.points, [[30, 40], [100, 40]]);
+  assert.deepEqual(first.bulges, [0, 0.5]);
+  assert.equal(second.bulges, undefined, 'all straight: no bulge list');
+  assert.deepEqual(first.style!.segmentLabelShifts, [[1, 1], null]);
+  assert.deepEqual(second.style!.segmentLabelShifts, [[3, 3]]);
+  // The total's dragged label goes back to each run's own middle.
+  assert.equal(first.style!.labelShift, undefined);
+  assert.equal(second.style!.labelShift, undefined);
+  // Arrowheads stay at the path's outer ends.
+  assert.deepEqual([first.style!.startCap, first.style!.endCap], ['filledArrow', 'none']);
+  assert.deepEqual([second.style!.startCap, second.style!.endCap], ['none', 'openArrow']);
+  // Each total is its own: on a 1 m per point scale, 30 + 40 straight = 70 for a straight first part, 70 for the second.
+  const metres = { metersPerPoint: 1, unit: 'm', label: '1:1' } as never;
+  const straightFirst = { ...m, ...first, bulges: undefined };
+  assert.equal(measurementLabel(straightFirst, metres)!.text, '70 m');
+  assert.equal(measurementLabel({ ...m, ...second }, metres)!.text, '70 m');
+  // Split at vertex 1 instead: 30 and 40 + 70 = 110.
+  const [a, b] = splitAtVertex({ ...m, bulges: undefined }, 1)!;
+  assert.equal(measurementLabel({ ...m, ...a, bulges: undefined }, metres)!.text, '30 m');
+  assert.equal(measurementLabel({ ...m, ...b }, metres)!.text, '110 m');
+});
+
+test('Split: only a polylength\u2019s inner vertices', () => {
+  const m = markup('polylength', [[0, 0], [30, 0], [30, 40]]);
+  assert.equal(splitAtVertex(m, 0), null, 'the start');
+  assert.equal(splitAtVertex(m, 2), null, 'the end');
+  assert.ok(splitAtVertex(m, 1));
+  assert.equal(canSplitAtVertex(markup('polylength', [[0, 0], [30, 0]]), 1), false, 'one segment has no inner vertex');
+  assert.equal(canSplitAtVertex(markup('area', [[0, 0], [30, 0], [30, 40]]), 1), false, 'an outline has no ends to split at');
+  // Bézier segments go with their own part.
+  const curve: [Point, Point] = [[10, -10], [20, -10]];
+  const [first, second] = splitAtVertex({ ...m, curves: [curve, null] }, 1)!;
+  assert.deepEqual(first.curves, [curve]);
+  assert.equal(second.curves, undefined);
+});
+
+test('Split: at the inner vertex nearest the right-click, wherever on the line it was', () => {
+  // Inner vertices (30, 0) and (30, 40); the ends (0, 0) and (100, 40) are never picked.
+  const m = markup('polylength', [[0, 0], [30, 0], [30, 40], [100, 40]]);
+  assert.equal(nearestSplitVertex(m, [10, 0]), 1, '20 from (30, 0), 44.7 from (30, 40)');
+  assert.equal(nearestSplitVertex(m, [30, 25]), 2, '25 from (30, 0), 15 from (30, 40)');
+  assert.equal(nearestSplitVertex(m, [95, 40]), 2, 'near the end: its neighbour, the only inner vertex near');
+  assert.equal(nearestSplitVertex(markup('polylength', [[0, 0], [30, 0]]), [15, 0]), -1, 'one segment: nothing to split');
+  assert.equal(nearestSplitVertex(markup('polyline', [[0, 0], [30, 0], [30, 40]]), [30, 0]), -1);
 });

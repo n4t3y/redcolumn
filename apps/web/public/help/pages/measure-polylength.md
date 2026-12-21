@@ -34,6 +34,8 @@ Select the measurement, then:
 | Move a corner | Drag its handle. |
 | Add a corner | Hold [[Shift]] and click on a section. A curved section splits into two, still on the same curve. |
 | Remove a corner | Hold [[Shift]] (or [[Alt]]) and click its handle. |
+| Split into two | Right-click the polylength near a corner › **Split**. The path becomes two polylengths that meet at the corner nearest where you clicked, each showing its own total. The first keeps the original's comments and status; arrowheads stay at the outer ends. ([[Ctrl+Z]] joins them again.) |
+| Join two into one | Snap the end of one polylength onto the end of the other, select both ([[Ctrl]]-click), then right-click either › **Join**. They become one polylength measuring the whole run. |
 | Make a corner smooth, or sharp again | Hold [[Ctrl]] and click its handle. A smooth corner curves through the corner from its neighbours; the two ends of a path have only one section, so they stay as they are. |
 | Curve a section | Right-click it › **Convert to Arc** (**Convert to Line** straightens it), or hold [[Alt]] and drag the knob in the middle of the section. |
 | Move a length out of the way | Drag a section's length, or the knob under the total. Moved clear of the line, it gets a thin leader back to its section (the total's to the nearest point of the path). |

@@ -8401,6 +8401,15 @@ export function App() {
           ? [{ label: seg.curved ? msg('Convert to Line') : msg('Convert to Arc'), disabled: ro || theirs || !!first.locked, onClick: () => c.tools.setSegmentCurve(first.id, seg.segment, !seg.curved, seg.hole) } as MenuEntry]
           : [];
       })(),
+      // Right-click on a Polylength: Split makes two Polylengths that meet at the inner vertex nearest the click, each with its own total.
+      ...(() => {
+        const vertex = one && at && first.type === 'polylength' ? c.tools.splitVertexAt(first.id, at) : -1;
+        return vertex >= 0 ? [{ label: msg('Split'), disabled: ro || theirs || !!first.locked, onClick: () => c.tools.splitAtVertex(first.id, vertex) } as MenuEntry] : [];
+      })(),
+      // Two or more Polylengths selected: Join makes them one where their ends meet (as Modify › Join).
+      ...(ms.filter((m) => m.type === 'polylength').length >= 2
+        ? [{ label: msg('Join'), shortcut: shortcutLabel('edit.join'), disabled: ro || allLocked, onClick: () => { if (!c.tools.joinSelected()) setNotice(msg('Nothing to join: select lines or polylines whose ends meet')); } } as MenuEntry]
+        : []),
       ...(one && isTextType(first.type) ? [{ label: msg('Edit Text'), disabled: ro || theirs || !!first.locked, onClick: () => setEditingText(first.id) }] : []),
       ...(one && first.type === 'table' ? tableItems(first) : []),
       // A count or an open line carries on from where it stopped (a line from the end nearest the click).

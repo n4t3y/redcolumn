@@ -21,6 +21,8 @@ import {
   canCloud,
   reversedMarkup,
   explodeSegments,
+  nearestSplitVertex,
+  splitAtVertex,
   joinPaths,
   bulgeMidpoint,
   eraseStroke,
@@ -1756,6 +1758,31 @@ export class MarkupTools implements ViewerOverlay {
     store.checkpoint();
     store.update(id, withRingBulge(m, segment, curved ? sign * DEFAULT_BULGE : 0, hole));
     store.checkpoint();
+  }
+
+  /** The Polylength's inner vertex nearest a page point, where right-click › Split splits it; -1 for none. */
+  splitVertexAt(id: string, pt: Point): number {
+    const m = this.store?.get(id);
+    return m ? nearestSplitVertex(m, pt) : -1;
+  }
+
+  /** Right-click › Split: a Polylength becomes two meeting at vertex `index`, both selected. One undo step. */
+  splitAtVertex(id: string, index: number): boolean {
+    const store = this.store;
+    const m = store?.get(id);
+    if (!store || store.readOnly || !m || this.frozen(m) || !store.mayEdit(m)) return false;
+    const parts = splitAtVertex(m, index);
+    if (!parts) return false;
+    const [first, second] = parts;
+    const other = this.cadContext(m.pageIndex, false).clone(m, { ...second, groupId: m.groupId });
+    store.checkpoint();
+    store.batch(() => {
+      store.update(m.id, first);
+      store.add(other);
+    });
+    store.checkpoint();
+    this.setState({ selected: new Set([m.id, other.id]) });
+    return true;
   }
 
   /** The markup under a screen position (for context menus), or undefined. */

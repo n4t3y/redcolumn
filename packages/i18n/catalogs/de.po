@@ -5187,7 +5187,7 @@ msgstr "Signatur"
 msgid "Signs each file with a Digital ID (certifying it if asked), with an optional seal or signature picture and a trusted time stamp."
 msgstr "Signiert jede Datei mit einer digitalen ID (zertifiziert sie auf Wunsch), mit optionalem Siegel- oder Signaturbild und vertrauenswürdigem Zeitstempel."
 
-#: apps/web/src/components/BatchDialog.tsx apps/web/src/components/Ribbon.tsx
+#: apps/web/src/App.tsx apps/web/src/components/BatchDialog.tsx apps/web/src/components/Ribbon.tsx
 msgid "Split"
 msgstr "Aufteilen"
 
