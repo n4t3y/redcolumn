@@ -13700,6 +13700,14 @@ msgid "Fit to paper"
 msgstr ""
 
 #: apps/web/src/components/PrintDialog.tsx
+msgid "Flip on long edge"
+msgstr ""
+
+#: apps/web/src/components/PrintDialog.tsx
+msgid "Flip on short edge"
+msgstr ""
+
+#: apps/web/src/components/PrintDialog.tsx
 msgid "Landscape"
 msgstr ""
 
@@ -13710,6 +13718,10 @@ msgstr ""
 #: apps/web/src/components/PrintDialog.tsx
 msgid "Next sheet"
 msgstr ""
+
+#: apps/web/src/components/PrintDialog.tsx apps/web/src/components/ToolLibraryReview.tsx apps/web/src/connect/AccountSecurityPanel.tsx
+msgid "Off"
+msgstr "Désactivé"
 
 #: apps/web/src/components/PrintDialog.tsx
 msgid "Page scaling"
@@ -13741,6 +13753,10 @@ msgstr ""
 
 #: apps/web/src/components/PrintDialog.tsx
 msgid "Printer"
+msgstr ""
+
+#: apps/web/src/components/PrintDialog.tsx
+msgid "Printer setting"
 msgstr ""
 
 #: apps/web/src/components/PrintDialog.tsx
@@ -13781,6 +13797,10 @@ msgstr ""
 
 #: apps/web/src/components/PrintDialog.tsx
 msgid "Tile large pages"
+msgstr ""
+
+#: apps/web/src/components/PrintDialog.tsx
+msgid "Two-sided"
 msgstr ""
 
 #: apps/web/src/components/PrintDialog.tsx
@@ -20792,10 +20812,6 @@ msgstr "Nom {input}"
 #: apps/web/src/components/ToolLibraryReview.tsx
 msgid "No grouping tools yet. Your AI client can propose one (propose_grouping_tool), such as “doors by fire rating”."
 msgstr "Aucun outil de regroupement pour l’instant. Votre client IA peut en proposer un (propose_grouping_tool), par exemple « portes par résistance au feu »."
-
-#: apps/web/src/components/ToolLibraryReview.tsx apps/web/src/connect/AccountSecurityPanel.tsx
-msgid "Off"
-msgstr "Désactivé"
 
 #: apps/web/src/components/ToolLibraryReview.tsx
 msgid "Propose this tool's grouping for the document on screen"
