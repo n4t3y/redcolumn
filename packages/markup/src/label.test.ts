@@ -246,6 +246,62 @@ test('a moved polylength label’s leader is drawn into the saved appearance', a
   assert.doesNotMatch(ap('p10'), / m 70 20 l\b/);
 });
 
+test('a total hidden or shown in Revu after we saved is what reopens here', async () => {
+  type Style = Partial<Markup['style']>;
+  // What we saved, what Revu's Show Caption then wrote, and the
+  // [showLabel, showTotalLabel, showSegmentLabels] that shows the same labels here.
+  const cases: { type: 'polylength' | 'area'; style: Style; revu: Record<string, number | boolean>; want: (boolean | undefined)[] | null }[] = [
+    // The total hidden: with Show Segment Values on the segments stay; without it nothing shows.
+    { type: 'polylength', style: {}, revu: { MeasurementTypes: 128, Segments: true }, want: [undefined, false, true] },
+    { type: 'polylength', style: {}, revu: { MeasurementTypes: 128 }, want: [undefined, false, false] },
+    { type: 'area', style: {}, revu: { MeasurementTypes: 128, Segments: true }, want: [undefined, false, true] },
+    { type: 'area', style: {}, revu: { MeasurementTypes: 128 }, want: [undefined, false, false] },
+    // Shown again: the length (130) or area (129) ticked, Segments left as it was.
+    { type: 'polylength', style: { showTotalLabel: false }, revu: { MeasurementTypes: 130 }, want: [undefined, undefined, undefined] },
+    { type: 'area', style: { showTotalLabel: false, showSegmentLabels: true }, revu: { MeasurementTypes: 129 }, want: [undefined, undefined, true] },
+    // The whole caption turned off and on.
+    { type: 'area', style: {}, revu: { Cap: false }, want: [false, undefined, undefined] },
+    { type: 'polylength', style: { showLabel: false }, revu: { Cap: true }, want: [undefined, undefined, undefined] },
+    // Left alone in Revu: our own settings stay exactly as saved (null).
+    ...(['polylength', 'area'] as const).flatMap((type) =>
+      [{}, { showTotalLabel: false }, { showSegmentLabels: false }, { showSegmentLabels: true }, { showTotalLabel: false, showSegmentLabels: false }, { showTotalLabel: false, showSegmentLabels: true }, { showLabel: false }, { showLabel: false, showTotalLabel: false }].map((style) => ({ type, style, revu: {}, want: null })),
+    ),
+  ];
+  const saved = cases.map(({ type, style }, i) => {
+    const y = 10 + i * 15;
+    return base({ id: `r${i}`, type, points: [[20, y], [120, y], [120, y + 10]], style: { ...DEFAULT_STYLES[type], ...style } });
+  });
+  const doc = await PDFDocument.load(await exportWithAnnotations(await blank(), saved));
+  const dicts = doc.getPage(0).node.Annots()!.asArray().map((r) => doc.context.lookup(r, PDFDict));
+  cases.forEach(({ revu }, i) => {
+    const d = dicts.find((x) => text(x, 'NM') === `r${i}`)!;
+    for (const [key, value] of Object.entries(revu)) d.set(PDFName.of(key), typeof value === 'number' ? PDFNumber.of(value) : value ? PDFBool.True : PDFBool.False);
+  });
+  const bytes = (await doc.save()).slice().buffer as ArrayBuffer;
+  const found: ImportableAnnotation[] = dicts.map((d, index) => ({
+    index, subtype: '', intent: '', rect: { x: 0, y: 0, w: 400, h: 400 }, color: null, interior: null, opacity: 1, borderWidth: 1, contents: '', author: '', cloudy: false, da: '', flags: 4, vertices: [], ink: [], line: null, link: null,
+    appData: text(d, 'NBData') ?? '',
+  }));
+  const { markups } = importAnnotations(0, found, undefined, await readPdfExtras(bytes));
+  const back = (i: number) => markups.find((m) => m.id === `r${i}`)!;
+  cases.forEach(({ type, style, revu, want }, i) => {
+    const name = `${type} ${JSON.stringify(style)} then ${JSON.stringify(revu)}`;
+    const s = back(i).style;
+    if (want) assert.deepEqual([s.showLabel, s.showTotalLabel, s.showSegmentLabels], want, name);
+    else assert.deepEqual(s, saved[i]!.style, name);
+    // Only a changed one is written again on the next save.
+    assert.equal(back(i).pdfAnnot?.digest === '', !!want, name);
+  });
+
+  // Saved again, Revu's choice is what is written.
+  const resaved = await exportWithAnnotations(await blank(), markups);
+  await assertValidPdf(resaved, 'total changed in Revu');
+  const again = await PDFDocument.load(resaved);
+  const out = again.getPage(0).node.Annots()!.asArray().map((r) => again.context.lookup(r, PDFDict));
+  const types = [0, 1, 2, 3, 4, 5].map((i) => out.find((d) => text(d, 'NM') === `r${i}`)!.lookupMaybe(PDFName.of('MeasurementTypes'), PDFNumber)?.asNumber());
+  assert.deepEqual(types, [128, 128, 128, 128, 130, 129]);
+});
+
 test('an area with its total turned off draws only its side lengths, and is saved for Revu that way', async () => {
   // A 100 × 50 rectangle on 1 m per point: sides 100, 50, 100, 50 m; 5,000 m² inside.
   const metres = { metersPerPoint: 1, unit: 'm', label: '1:1' } as never;

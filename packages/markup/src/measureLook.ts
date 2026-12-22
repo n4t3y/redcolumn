@@ -27,6 +27,26 @@ function fromBluebeam(r: PdfDictValue): boolean {
 }
 
 /**
+ * Our own polylength's or area's style with the labels Revu's Show Caption now gives it, where its flags
+ * no longer say what we saved from `/NBData`'s style; null where they still agree. No value ticked (128)
+ * hides the total and leaves the segment lengths only if Show Segment Values is on; a value ticked shows
+ * the total. /Cap turns the whole label off or on.
+ */
+export function editedCaption(m: Pick<Markup, 'type' | 'style'>, r: PdfDictValue): MarkupStyle | null {
+  if ((m.type !== 'polylength' && m.type !== 'area') || typeof r.MeasurementTypes !== 'number') return null;
+  const { showLabel, showTotalLabel, ...rest } = m.style;
+  if (r.Cap === false) return showLabel === false ? null : { ...m.style, showLabel: false };
+  // We save a hidden label as /Cap false: true means it was turned on since.
+  const turnedOn = showLabel === false && r.Cap === true;
+  const label = showLabel === undefined || turnedOn ? {} : { showLabel };
+  if (r.MeasurementTypes !== 128) return turnedOn || showTotalLabel === false ? { ...rest, ...label } : null;
+  const segments = r.Segments === true;
+  const ourSegments = m.type === 'polylength' ? m.style.showSegmentLabels !== false : m.style.showSegmentLabels === true;
+  if (!turnedOn && showTotalLabel === false && segments === ourSegments) return null;
+  return { ...rest, ...label, showTotalLabel: false, showSegmentLabels: segments };
+}
+
+/**
  * The style that draws an imported measurement as Bluebeam does: plain text with nothing behind it,
  * and (from `/APDraw`, what its appearance draws) the labels it shows, where they sit and which way
  * they read, and the size of its arrowheads and angle arc. Empty for other markups and other tools.
