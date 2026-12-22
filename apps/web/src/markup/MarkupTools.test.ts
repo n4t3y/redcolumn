@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { METERS_PER_UNIT, SnapIndex, measureValue, pathLengthArcs, polygonAreaArcs } from '@nb/measure';
-import { DEFAULT_STAMPS, DEFAULT_STYLES, MARKUP_TYPES, MarkupStore, TYPE_INFO, threadReplies, boundsOf, labelMoveKnob, rotatePoint, rotationCentre, type Assembly, type Markup, type MarkupType, type Point, type WordBox } from '@nb/markup';
+import { DEFAULT_STAMPS, DEFAULT_STYLES, MARKUP_TYPES, MarkupStore, TYPE_INFO, threadReplies, boundsOf, labelMoveKnob, rotatePoint, rotationCentre, rotateHandle, turnedPoints, type Assembly, type Markup, type MarkupType, type Point, type WordBox } from '@nb/markup';
 import type { TileViewer } from '../viewer/TileViewer';
 import { gridSpacingPoints, settings } from '../settings/settings';
 import { frameRect, groupFrame, groupHandles } from './groupBox';
@@ -3189,6 +3189,7 @@ async function boxDrawing(h: Harness) {
   const box = [300, 300, 400, 300, 400, 300, 400, 380, 400, 380, 300, 380, 300, 380, 300, 300];
   h.tools.setSnapSource(async () => new SnapIndex(new Float32Array(box)));
   h.tools.setSnap(true);
+  // snapIndexFor is private; calling it starts the index loading now rather than on the first draw.
   (h.tools as unknown as { snapIndexFor(page: number): unknown }).snapIndexFor(0);
   await settle();
 }
@@ -3261,9 +3262,46 @@ test('moving with Alt or Shift held does not snap', async () => {
   drag(h.tools, [101, 100], [304, 297], { altKey: true });
   assert.deepEqual(h.store.get(rect.id)!.points, [[303, 297], [363, 337]]);
   h.tools.select([]);
-  // Shift keeps to the axis travelled further: 0 across, straight down 4 (not onto the corner 3 down).
-  drag(h.tools, [304, 297], [305, 301], { shiftKey: true });
-  assert.deepEqual(h.store.get(rect.id)!.points, [[303, 301], [363, 341]]);
+  // Shift keeps to the axis travelled further: 1 across, 10 down is straight down 10, a real drag (over the
+  // 4 px threshold). The grip (303, 297) goes to (303, 307), 7.6 from the corner (300, 300): within reach, so
+  // only Shift explains it staying where the pointer put it.
+  drag(h.tools, [304, 297], [305, 307], { shiftKey: true });
+  assert.deepEqual(h.store.get(rect.id)!.points, [[303, 307], [363, 347]]);
+  await h.store.destroy();
+});
+
+test('a Ctrl-dragged copy shorter than the snap radius is made, not snapped onto the markup it was copied from', async () => {
+  const h = await setup();
+  await boxDrawing(h);
+  const line = put(h, 'line', [[100, 100], [180, 100]]);
+  h.tools.setTool('select');
+  h.tools.select([]);
+  // Grabbed beside its left end (100, 100) and pulled 6 straight down: the grip goes to (100, 106), 6 from
+  // its own end on the original, inside the 10 pt snap radius. That would be a copy moved (0, 0), so it
+  // is left unsnapped and the copy lands 6 below the original.
+  drag(h.tools, [101, 100], [101, 106], { ctrlKey: true });
+  const copies = h.store.all().filter((m) => m.id !== line.id);
+  assert.deepEqual(copies.map((m) => m.points), [[[100, 106], [180, 106]]]);
+  assert.deepEqual(h.store.get(line.id)!.points, [[100, 100], [180, 100]], 'the original stays');
+  await h.store.destroy();
+});
+
+test('Escape or a cancelled pointer during a snapped drag takes the snap marker away', async () => {
+  const h = await setup();
+  await boxDrawing(h);
+  const rect = put(h, 'rect', [[100, 100], [160, 140]]);
+  const snapHit = () => (h.tools as unknown as { snapHit: unknown }).snapHit;
+  h.tools.setTool('select');
+  h.tools.select([]);
+  for (const cancel of [() => h.tools.cancel(), () => h.tools.pointerCancel()]) {
+    // Grip (100, 100) + (203, 197) = (303, 297): 4.2 from the box corner, so it snaps and shows a marker.
+    press(h.tools, [101, 100]);
+    for (let i = 1; i <= 5; i++) move(h.tools, [101 + (203 * i) / 5, 100 + (197 * i) / 5]);
+    assert.ok(snapHit(), 'the marker shows while snapped');
+    cancel();
+    assert.equal(snapHit(), null, 'and goes when the drag is abandoned');
+    assert.deepEqual(h.store.get(rect.id)!.points, [[100, 100], [160, 140]], 'nothing moved');
+  }
   await h.store.destroy();
 });
 
@@ -3368,4 +3406,30 @@ test('Connect Shapes: a tolerance of 0 still groups shapes that are exactly in l
   } finally {
     settings.set({ connectInLineTolerance: before });
   }
+});
+
+test('dragging a point of a turned three-point arc starts its frame over, so its middle and grip follow the new points', async () => {
+  const h = await setup();
+  // A top half of a circle, from (100, 110) over (110, 100) to (120, 110), turned a quarter about its middle (110, 105).
+  // A quarter turn clockwise sends an offset (dx, dy) from the middle to (-dy, dx): (-10, 5) to (-5, -10),
+  // (0, -5) to (5, 0) and (10, 5) to (-5, 10).
+  const flat = put(h, 'arc', [[100, 110], [110, 100], [120, 110]]);
+  h.store.update(flat.id, turnedPoints(flat, 90));
+  const arc = h.store.get(flat.id)!;
+  assert.deepEqual(arc.points, [[105, 95], [115, 105], [105, 115]]);
+  assert.equal(arc.pointsTurn, 90);
+  h.tools.setTool('select');
+  h.tools.select([arc.id]);
+  // The first point is pulled up 10 to (105, 85).
+  drag(h.tools, [105, 95], [105, 85]);
+  const after = h.store.get(arc.id)!;
+  assert.deepEqual(after.points, [[105, 85], [115, 105], [105, 115]]);
+  // Its turn is forgotten, as on a freshly drawn arc: the middle of the points' box, x 105 to 115 and y 85 to 115.
+  assert.equal(after.pointsTurn, undefined);
+  assert.deepEqual(rotationCentre(after), [110, 100]);
+  // And its grip sits straight above that middle, level with the top of the points.
+  const knob = rotateHandle(after, 1)!;
+  assert.equal(knob.at[0], 110);
+  assert.ok(knob.at[1] < 85 - 17, `${knob.at}`);
+  await h.store.destroy();
 });
