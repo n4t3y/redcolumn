@@ -15,6 +15,7 @@ import {
   formatSessionCookie,
   lookupSession,
   revokeSession,
+  withSignInAccount,
 } from './auth.ts';
 import {
   DESKTOP_APP_ORIGIN,
@@ -38,7 +39,7 @@ import type { NotificationSink } from './notifications.ts';
 import type { NotificationDispatchDeps } from './notificationStore.ts';
 import { deriveOidcStateKey } from './oidc.ts';
 import { registerOidcRoutes } from './oidcRoutes.ts';
-import { InProcessJobRunner, registerPdfJobs, type JobRunner } from './pdfJob.ts';
+import { InProcessJobRunner, registerPdfJobs, type JobRunner, type PdfReading } from './pdfJob.ts';
 import { OpPipeline, type OpPipelineHooks } from './pipeline.ts';
 import { registerProcessRoutes } from './processRoutes.ts';
 import { registerProjectRoutes } from './projectRoutes.ts';
@@ -53,6 +54,7 @@ import { createSmtpTransport, type EmailTransport } from './smtpMailer.ts';
 import { registerStaticWebApp } from './static.ts';
 import { SyncHub, type SyncHubOptions } from './syncHub.ts';
 import { deriveTotpKeys } from './totp.ts';
+import { isTotpEnabled } from './totpStore.ts';
 import { registerUploadRoutes } from './uploadRoutes.ts';
 import { attachWebSocketServer, type WsHandle } from './ws.ts';
 
@@ -96,6 +98,7 @@ export interface BuildServerOptions {
   feedReader?: SyncHubOptions['feedReader'];
   blobStore?: BlobStore;
   jobRunner?: JobRunner;
+  pdfReading?: PdfReading;
   /** Non-BYPASSRLS Postgres role used for RLS-enforced review reads. */
   readerRole?: string;
   /** Secret used to derive the AEAD key for opaque stream cursors. */
@@ -177,7 +180,8 @@ export function buildServer(options: BuildServerOptions): ServerInstance {
     new InProcessJobRunner({
       onError: (err, job) => logger.error({ err, jobId: job.id, jobName: job.name }, 'Background job failed'),
     });
-  registerPdfJobs(jobRunner, { db, blobStore, logger, attempts: new PdfAttemptLog(config.blobDir, logger) });
+  const attempts = new PdfAttemptLog(config.blobDir, logger);
+  registerPdfJobs(jobRunner, { db, blobStore, logger, attempts, reading: options.pdfReading });
   registerReleaseJobs(jobRunner, { db, logger, notifications: notificationDeps, broadcaster });
 
   const app = Fastify({
@@ -363,10 +367,17 @@ export function buildServer(options: BuildServerOptions): ServerInstance {
         }
         const user = step.user;
 
-        const session = await createSession(db, user.id, config.sessionTtlMs, {
-          userAgent: request.headers['user-agent'],
-          ipAddress: request.ip,
-        });
+        const session = await withSignInAccount(db, user.id, step.passwordHash, async (trx) =>
+          // Looked at again with the account locked: a password alone is enough only without one.
+          (await isTotpEnabled(trx, user.id))
+            ? null
+            : createSession(trx, user.id, config.sessionTtlMs, {
+                userAgent: request.headers['user-agent'],
+                ipAddress: request.ip,
+              }),
+        );
+        // The password was changed, two-factor turned on, or the account disabled, while this ran.
+        if (!session) return reply.code(401).send({ error: 'invalid_credentials' });
         reply.header(
           'Set-Cookie',
           formatSessionCookie(config.sessionCookieName, session.token, {
@@ -555,9 +566,16 @@ export function buildServer(options: BuildServerOptions): ServerInstance {
     await registerUploadRoutes(uploads, { config, db, blobStore, jobRunner });
   });
 
+  // Before the server waits for requests and sockets still open, which a stopper may not sit out:
+  // no further PDF is started, and browsers are disconnected.
+  app.addHook('preClose', async () => {
+    // A connection still answering a request would otherwise be kept open long after its answer.
+    app.server.keepAliveTimeout = 1;
+    jobRunner.stop?.();
+    await ws.close();
+  });
   app.addHook('onClose', async () => {
     await jobRunner.close();
-    await ws.close();
   });
 
   return { app, broadcaster, pipeline, ws, blobStore, jobRunner, reviewStore };
