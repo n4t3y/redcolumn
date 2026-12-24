@@ -1,7 +1,8 @@
+import { markEditedLinks, remapLinkColumns, sanitizeFieldLinks } from './fieldLinks';
 import { sanitizeAiOrigin } from './aiReview';
 import { isLinkKind, type DetectedLink, type LinkKind } from '@nb/sheets';
 import { bulgeThrough, DEFAULT_SCALE, METERS_PER_UNIT, type Scale } from '@nb/measure';
-import { DEFAULT_STYLES, flagTip, labelPatch, isTextType, MARKUP_TYPES, rotatePoint, type CubicCurve, type Markup, type MarkupStyle, type MarkupType, type Point, type Reply } from './model';
+import { bulgeToCubic, DEFAULT_STYLES, flagTip, labelPatch, isTextType, MARKUP_TYPES, rotatePoint, type CubicCurve, type Markup, type MarkupStyle, type MarkupType, type Point, type Reply } from './model';
 import { COUNT_STYLE_FROM_PDF, isCustomCount } from './countSymbol';
 import { countMarkerTurn } from './geometry';
 import {
@@ -34,12 +35,13 @@ import {
 } from './bluebeam';
 import { markupDigest } from './digest';
 import { readBsiLegend } from './bsiLegend';
-import { bluebeamLabelLook, ownMeasureScale, savedValueText } from './measureLook';
+import { bluebeamLabelLook, editedCaption, ownMeasureScale, savedValueText } from './measureLook';
 import { readLineStyle } from './lineStyle';
 import { blendModeOfPdf, effectiveBlendMode, styleCapabilities, type LineDash } from './style';
 import { importHatch } from './bluebeamHatch';
 import { familyFromPdfName } from './fonts';
 import { spansFromRichText } from './richText';
+import { sanitizePhotos } from './photos';
 import { baseTextStyle, type TextSpan } from './textSpans';
 import { scaleOfMarkup, type Viewport } from './viewports';
 
@@ -178,6 +180,48 @@ function editedText(m: Markup, raw: string | null | undefined, plain: string): s
   if (contents === undefined) return null;
   const now = cleanText(contents);
   return now === cleanText(m.text ?? '') ? null : now;
+}
+
+/**
+ * A polygon or polyline saved with our data whose path another program (Bluebeam) has changed
+ * since, its corners moved or its curve handles dragged: its points and curves as the annotation
+ * now has them (`found`, read as any other annotation is). Null while they agree with ours. A file
+ * saved before we wrote /Curves has none (`hasCurves` false): there only the corners are compared,
+ * so the curves our data keeps are not lost.
+ *
+ * Limit: a program that straightens every curve may drop /Curves altogether. That looks the same as a
+ * file saved before we wrote /Curves (corners unchanged, no /Curves, curves in our data), and nothing
+ * in the file tells them apart without a new marker, so the curves our data keeps come back then. A
+ * shape with some curves left, or any corner moved, is read from what the file has.
+ */
+function editedPath(m: Markup, found: Found | undefined, hasCurves: boolean): Pick<Markup, 'points' | 'curves'> | null {
+  if ((m.type !== 'polygon' && m.type !== 'polyline') || !found || found.type !== m.type) return null;
+  const near = (p: Point, q: Point) => Math.abs(p[0] - q[0]) < 0.01 && Math.abs(p[1] - q[1]) < 0.01;
+  const theirs = found.points;
+  const n = theirs.length;
+  const curvesOf = (pts: readonly Point[], curves: readonly (CubicCurve | null)[] | undefined, bulges: readonly number[] | undefined) =>
+    Array.from({ length: m.type === 'polygon' ? pts.length : pts.length - 1 }, (_, i): CubicCurve | null => {
+      const p = pts[i]!;
+      const q = pts[(i + 1) % pts.length]!;
+      const c = curves?.[i] ?? (bulges?.[i] ? bulgeToCubic(p, q, bulges[i]!) : null);
+      // Handles on the segment's own ends draw it straight.
+      return c && !(near(c[0], p) && near(c[1], q)) ? c : null;
+    });
+  const movedCorners = n !== m.points.length || theirs.some((p, i) => !near(p, m.points[i]!));
+  const changedCurves =
+    !movedCorners &&
+    hasCurves &&
+    (() => {
+      const ours = curvesOf(m.points, m.curves, m.bulges);
+      const now = curvesOf(theirs, found.extra?.curves, undefined);
+      return ours.some((c, i) => {
+        const d = now[i];
+        return !c !== !d || (c && d && !(near(c[0], d[0]) && near(c[1], d[1])));
+      });
+    })();
+  if (!movedCorners && !changedCurves) return null;
+  const curves = found.extra?.curves;
+  return { points: theirs.map((p) => [p[0], p[1]] as Point), curves: curves?.some(Boolean) ? curves : undefined };
 }
 
 /** The styled parts of a text markup's /RC (as `{ spans }`), left out where there are none or the text does not agree with them. */
@@ -417,8 +461,12 @@ export function importAnnotations(
         if (isMarkup(data)) {
           // Attachments keep their bytes in the embedded file only.
           const attachment = data.attachment && !data.attachment.data && a.file ? { ...data.attachment, data: toBase64(a.file.data) } : data.attachment;
-          const { pdfAnnot: _stale, ...rest } = data;
-          const m = finish({ ...rest, pageIndex, ...(attachment ? { attachment } : {}) }, a, r, null, true);
+          const { pdfAnnot: _stale, photos: rawPhotos, ...rest } = data;
+          // Capture photos: only well-formed pictures and marks come back.
+          const photos = sanitizePhotos(rawPhotos);
+          // A hand-edited file's turn that is not a number would make the arc's middle NaN: it is left out.
+          if (typeof rest.pointsTurn !== 'number' || !Number.isFinite(rest.pointsTurn)) delete rest.pointsTurn;
+          const m = finish({ ...rest, pageIndex, ...(attachment ? { attachment } : {}), ...(photos ? { photos } : {}) }, a, r, null, true);
           // Earlier versions gave every item of an edited count the count's data, each with its own
           // point only: they are one count.
           const perItem = m.type === 'count' && m.points.length === 1;
@@ -430,11 +478,27 @@ export function importAnnotations(
             continue;
           }
           if (m.type === 'count') ourCounts.set(m.id, { markup: m, perItem });
+          // Linked custom column fields: a value changed in another program breaks its link.
+          const links = sanitizeFieldLinks(m.fieldLinks);
+          if (links) {
+            m.fieldLinks = links;
+            if (extras?.columns.length) remapLinkColumns(m, new Set(extras.columns.flatMap((c) => (str(c.Name)?.trim() ? [str(c.Name)!.trim()] : []))));
+            markEditedLinks(m);
+          } else delete m.fieldLinks;
           // An AI draft's record is checked like anything else read from a file.
           if (m.ai !== undefined) {
             const ai = sanitizeAiOrigin(m.ai);
             if (ai) m.ai = ai;
             else delete m.ai;
+          }
+          // Another program may have reshaped a path since we saved: /Vertices and /Curves are what it reads and writes.
+          const path = r && toPage && (m.type === 'polygon' || m.type === 'polyline') ? editedPath(m, fromRaw(a, r, toPage, extras!, pageIndex)[0], r.Curves !== undefined) : null;
+          if (path) {
+            m.points = path.points;
+            if (path.curves) m.curves = path.curves;
+            else delete m.curves;
+            delete m.bulges;
+            redraw.add(m);
           }
           // Another program may have changed the text since we saved: /Contents is what it reads and writes.
           const edited = editedText(m, r ? str(r.Contents) : undefined, a.contents);
@@ -443,6 +507,12 @@ export function importAnnotations(
             // Its styled parts were for the old text: take them from the rich text it left, if that agrees.
             delete m.spans;
             Object.assign(m, richSpans(r, a, edited, m.style));
+            redraw.add(m);
+          }
+          // Revu's Show Caption may have hidden or shown the total since we saved.
+          const caption = r ? editedCaption(m, r) : null;
+          if (caption) {
+            m.style = caption;
             redraw.add(m);
           }
           markups.push(m);
@@ -522,7 +592,10 @@ export function importAnnotations(
           return [p[0] - origin[0], p[1] - origin[1]];
         });
         const fillOpacity = num(r.FillOpacity);
-        if (hatch) Object.assign(style, hatch, fillOpacity !== null && fillOpacity < 1 ? { fillOpacity } : {});
+        if (hatch) {
+          const splitOpacity = fillOpacity !== null && a.opacity < 1 ? { opacity: 1, strokeOpacity: a.opacity } : {};
+          Object.assign(style, hatch, splitOpacity, fillOpacity !== null && fillOpacity < 1 ? { fillOpacity } : {});
+        }
       }
       if (r && toPage) Object.assign(style, bluebeamLabelLook({ type: f.type, points: f.points, style, extra: f.extra }, r, toPage));
       // Any other blend than the type's own default is the markup's choice.
@@ -642,8 +715,10 @@ export function importAnnotations(
       }
       return [...votes].sort((a, b) => b[1] - a[1])[0]?.[0] as Scale['unit'] | undefined;
     };
-    const areaUnit = common('areaUnit');
-    const volumeUnit = common('volumeUnit');
+    // With no measurements at this scale, the page scale's own /Measure says (m² beside mm lengths
+    // stays m², not the lengths' mm²).
+    const areaUnit = common('areaUnit') ?? vp.scale.areaUnit;
+    const volumeUnit = common('volumeUnit') ?? vp.scale.volumeUnit ?? vp.scale.areaUnit;
     const s: Scale = { ...vp.scale };
     delete s.areaUnit;
     delete s.volumeUnit;
@@ -942,7 +1017,9 @@ function fromRaw(a: ImportableAnnotation, r: PdfDictValue, toPage: (x: number, y
     ...(textStyle.textColor && textStyle.textColor !== color ? { textColor: textStyle.textColor } : {}),
   };
   const measured = !!dict(r.Measure);
-  const fill = interior ? { fill: interior, ...(fillOpacity !== null && fillOpacity < 1 ? { fillOpacity } : {}) } : { fill: null };
+  // In Bluebeam, /CA is line opacity and /FillOpacity is an independent fill opacity (not multiplied by /CA).
+  const splitOpacity = interior && fillOpacity !== null && a.opacity < 1 ? { opacity: 1, strokeOpacity: a.opacity } : {};
+  const fill = interior ? { fill: interior, ...splitOpacity, ...(fillOpacity !== null && fillOpacity < 1 ? { fillOpacity } : {}) } : { fill: null };
   /**
    * Bluebeam /Curves: per curved vertex, its index and two Bézier handles (the one before it, the
    * one after). Segment i runs from vertex i (its after handle) to vertex i + 1 (its before handle);
@@ -1250,17 +1327,20 @@ function fromRaw(a: ImportableAnnotation, r: PdfDictValue, toPage: (x: number, y
         // Bluebeam shows each count item's marker without a label.
         return [{ type: 'count', points: [centre], filled: true, measure: true, style: { ...base, fill: interior ?? color, arcRadius: r0 || undefined, countShape: shape, showLabel: false, ...labelStyle }, ...(markerRotation ? { extra: { markerRotation } } : {}) }];
       }
-      if (intent === 'PolygonRadius' && verts.length >= 2) {
-        // Bluebeam: [a point on the circle, the centre, the arc's other end].
-        return [{ type: 'radius', points: [verts[1]!, verts[0]!, ...(verts[2] ? [verts[2]] : [])], filled: false, measure: true, style: { ...base, ...labelStyle } }];
-      }
-      if (verts.length < 3) return [];
-      const cloudy = a.cloudy || !!dict(r.BE) || intent === 'PolygonCloud';
-      // Bluebeam keeps a turned polygon or cloud's vertices as they were before the turn: /Rotation
-      // (clockwise degrees) turns them about the middle of /Rect. Only seen on shapes, not measurements.
-      const turn = !measured && rect.length === 4 ? (num(r.Rotation) ?? 0) % 360 : 0;
+      // Bluebeam keeps a turned polygon, cloud, or measurement's vertices as they were before the turn:
+      // /Rotation (clockwise degrees) turns them about the middle of /Rect.
+      const turn = rect.length === 4 ? (num(r.Rotation) ?? 0) % 360 : 0;
       const middle = turn ? toPage((rect[0]! + rect[2]!) / 2, (rect[1]! + rect[3]!) / 2) : null;
-      const outline = middle ? verts.map((p) => rotatePoint(p, middle, turn)) : verts;
+      const spin = (pts: Point[]) => (middle ? pts.map((p) => rotatePoint(p, middle, turn)) : pts);
+      const spinCurves = (cs: (CubicCurve | null)[] | undefined) =>
+        cs && middle ? cs.map((c): CubicCurve | null => (c ? [rotatePoint(c[0], middle, turn), rotatePoint(c[1], middle, turn)] : null)) : cs;
+      const outline = spin(verts);
+      if (intent === 'PolygonRadius' && outline.length >= 2) {
+        // Bluebeam: [a point on the circle, the centre, the arc's other end].
+        return [{ type: 'radius', points: [outline[1]!, outline[0]!, ...(outline[2] ? [outline[2]] : [])], filled: false, measure: true, style: { ...base, ...labelStyle } }];
+      }
+      if (outline.length < 3) return [];
+      const cloudy = a.cloudy || !!dict(r.BE) || intent === 'PolygonCloud';
       const b = bounds(outline);
       const boxed = outline.length === 4 && outline.every(([x, y]) => (Math.abs(x - b[0]![0]) < 0.5 || Math.abs(x - b[1]![0]) < 0.5) && (Math.abs(y - b[0]![1]) < 0.5 || Math.abs(y - b[1]![1]) < 0.5));
       // A rectangular cloud is our box cloud; any other outline is a polygon cloud.
@@ -1281,34 +1361,38 @@ function fromRaw(a: ImportableAnnotation, r: PdfDictValue, toPage: (x: number, y
       }
       const curves = nums(r.Curves);
       const cutouts = arr(r.Cutouts).map((h, i) => ({ points: pagePoints(nums(h), toPage), curves: nums(arr(r.CutoutsCurves)[i]) })).filter((h) => h.points.length > 2);
-      const holes = cutouts.map((h) => h.points);
+      const holes = cutouts.map((h) => spin(h.points));
       const holeBulges = cutouts.map((h) => bulges(h.curves, h.points, true) ?? null);
-      const holeCurves = cutouts.map((h) => cubicCurves(h.curves, h.points, true) ?? null);
-      const polyCurves = cubicCurves(curves, verts, true);
-      const turnedCurves = polyCurves && middle ? polyCurves.map((c): CubicCurve | null => (c ? [rotatePoint(c[0], middle, turn), rotatePoint(c[1], middle, turn)] : null)) : polyCurves;
+      const holeCurves = cutouts.map((h) => spinCurves(cubicCurves(h.curves, h.points, true)) ?? null);
+      const polyBulges = bulges(curves, verts, true);
+      const turnedCurves = spinCurves(cubicCurves(curves, verts, true));
       const geometry: Partial<Markup> = {
         ...(holes.length ? { holes } : {}),
         ...(holeBulges.some(Boolean) ? { holeBulges } : {}),
         ...(holeCurves.some(Boolean) ? { holeCurves } : {}),
-        ...(bulges(curves, verts, true) ? { bulges: bulges(curves, verts, true)! } : {}),
-        ...(polyCurves ? { curves: polyCurves } : {}),
+        ...(polyBulges ? { bulges: polyBulges } : {}),
+        ...(turnedCurves ? { curves: turnedCurves } : {}),
       };
       const areaLike = intent === 'PolygonDimension' || (measured && /SketchToScale$/.test(intent));
-      if (intent === 'PolygonVolume') return [{ type: 'volume', points: verts, filled: true, measure: true, style: { ...base, ...fill, ...labelStyle }, extra: geometry }];
-      if (areaLike) return [{ type: 'area', points: verts, filled: true, measure: true, style: { ...base, ...fill, ...labelStyle }, extra: geometry }];
-      return [{ type: 'polygon', points: outline, filled: true, style: { ...base, ...fill }, ...(geometry.bulges || turnedCurves ? { extra: { ...(geometry.bulges ? { bulges: geometry.bulges } : {}), ...(turnedCurves ? { curves: turnedCurves } : {}) } } : {}) }];
+      if (intent === 'PolygonVolume') return [{ type: 'volume', points: outline, filled: true, measure: true, style: { ...base, ...fill, ...labelStyle }, extra: geometry }];
+      if (areaLike) return [{ type: 'area', points: outline, filled: true, measure: true, style: { ...base, ...fill, ...labelStyle }, extra: geometry }];
+      return [{ type: 'polygon', points: outline, filled: true, style: { ...base, ...fill }, ...(polyBulges || turnedCurves ? { extra: { ...(polyBulges ? { bulges: polyBulges } : {}), ...(turnedCurves ? { curves: turnedCurves } : {}) } } : {}) }];
     }
     case 'PolyLine': {
       if (verts.length < 2) return [];
-      if (intent === 'PolyLineAngle' && verts.length >= 3) return [{ type: 'angle', points: verts.slice(0, 3), filled: false, measure: true, style: { ...base, ...labelStyle } }];
+      const turn = rect.length === 4 ? (num(r.Rotation) ?? 0) % 360 : 0;
+      const middle = turn ? toPage((rect[0]! + rect[2]!) / 2, (rect[1]! + rect[3]!) / 2) : null;
+      const outline = middle ? verts.map((p) => rotatePoint(p, middle, turn)) : verts;
+      if (intent === 'PolyLineAngle' && outline.length >= 3) return [{ type: 'angle', points: outline.slice(0, 3), filled: false, measure: true, style: { ...base, ...labelStyle } }];
       const rawCurves = nums(r.Curves);
       const b = bulges(rawCurves, verts, false);
-      const c = cubicCurves(rawCurves, verts, false);
+      const rawCubic = cubicCurves(rawCurves, verts, false);
+      const c = rawCubic && middle ? rawCubic.map((seg): CubicCurve | null => (seg ? [rotatePoint(seg[0], middle, turn), rotatePoint(seg[1], middle, turn)] : null)) : rawCubic;
       const curveExtra = b || c ? { extra: { ...(b ? { bulges: b } : {}), ...(c ? { curves: c } : {}) } } : {};
       if (intent === 'PolyLineDimension' || (measured && /SketchToScale$/.test(intent))) {
-        return [{ type: 'polylength', points: verts, filled: false, measure: true, style: { ...base, ...caps, ...labelStyle }, ...curveExtra }];
+        return [{ type: 'polylength', points: outline, filled: false, measure: true, style: { ...base, ...caps, ...labelStyle }, ...curveExtra }];
       }
-      return [{ type: 'polyline', points: verts, filled: false, style: { ...base, ...fill, ...caps }, ...curveExtra }];
+      return [{ type: 'polyline', points: outline, filled: false, style: { ...base, ...fill, ...caps }, ...curveExtra }];
     }
     case 'Stamp': {
       // A Bluebeam legend: a live legend listing the kinds of markup its keys name.
