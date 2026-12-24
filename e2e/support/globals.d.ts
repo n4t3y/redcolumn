@@ -22,6 +22,7 @@ interface Window {
       pageSize(pageIndex: number): { width: number; height: number } | null;
       currentPageIndex: number;
       pageToClient(p: [number, number], pageIndex: number): [number, number];
+      getView(): { pageIndex: number; zoom: number; mode: string; panX: number; panY: number };
     } | null;
     /** The right pane's markup tools, while the view is split. */
     toolsB: {
@@ -58,6 +59,7 @@ interface Window {
         all(): NbMarkup[];
         remove(ids: string[]): void;
         hasScale(pageIndex: number): boolean;
+        annotationsImported(): boolean;
         update(id: string, patch: Record<string, unknown>): void;
         checkpoint(): void;
         setScale(pages: number[], scale: unknown): void;
