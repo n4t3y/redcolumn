@@ -9,6 +9,7 @@ import { readPdfExtras } from './pdfExtras.ts';
 import { MarkupStore } from './store.ts';
 import { rotatePoint, rotationCentre, type Markup } from './model.ts';
 import { assertValidPdf } from '../test/qpdf.ts';
+import type { Scale } from '@nb/measure';
 
 const text = (s: string) => PDFHexString.fromText(s);
 
@@ -251,6 +252,23 @@ test('scales keep Bluebeam\'s unit wording and angle precision', () => {
   assert.equal(s.areaUnit, 'm');
   assert.deepEqual(s.areaLabel, { unit: 'm', label: 'sq m' });
   assert.equal(s.anglePrecision, 2);
+});
+
+test('a page scale saved with no measurements on the page keeps its area and volume units on reopening', async () => {
+  // Lengths in mm, areas and volumes in m (Preferences › Units): 1 mm on paper is 100 mm real.
+  const scale: Scale = { metersPerPoint: (0.0254 / 72) * 100, unit: 'mm', areaUnit: 'm', volumeUnit: 'm', feetInches: false, precision: 0, label: '1:100' };
+  const doc = await PDFDocument.create();
+  doc.addPage([400, 400]);
+  const bytes = await exportWithAnnotations((await doc.save()).buffer as ArrayBuffer, [], { pageScales: { 0: scale } });
+  await assertValidPdf(bytes);
+  const extras = await readPdfExtras(bytes);
+  assert.ok(extras);
+  const back = importAnnotations(0, [], () => null, extras).scale!;
+  assert.equal(back.unit, 'mm');
+  // Nothing on the page to say otherwise, so the scale's own m² and m³ stand (not mm², mm³).
+  assert.equal(back.areaUnit, 'm');
+  // volumeUnit is left unset on import; volumes follow areaUnit, so this is 'm' too.
+  assert.equal(back.volumeUnit ?? back.areaUnit, 'm');
 });
 
 /**
@@ -629,6 +647,22 @@ test('a default style\'s margin reads as the text inset in points', () => {
   assert.equal(parseDefaultStyle('font: Helvetica 12pt; text-align:left; margin:3pt; line-height:13.8pt').textMargin, 4);
   assert.equal(parseDefaultStyle('font: Helvetica 12pt; margin:4px').textMargin, 4);
   assert.equal(parseDefaultStyle('font: Helvetica 12pt').textMargin, undefined);
+});
+
+test('a /Measure with /X in feet and /D in feet and inches reads as feet-inches', () => {
+  const s = scaleFromMeasure({
+    R: "0.25 in = 1 ft' in\"",
+    X: [{ U: "'", C: 0.05555556, D: 4 }],
+    D: [
+      { U: "'", C: 1, D: 4 },
+      { U: '"', C: 12, D: 4 },
+    ],
+  });
+  assert.ok(s);
+  assert.equal(s.unit, 'ft');
+  assert.equal(s.feetInches, true);
+  assert.equal(s.precision, 4);
+  assert.equal(s.ownUnits, true);
 });
 
 test('a newer importer refreshes other tools\' markups that were not edited, and leaves edited and deleted ones', async () => {
