@@ -330,6 +330,34 @@ export interface Attachment {
   data: string;
 }
 
+/**
+ * A mark drawn on a markup's photo (Capture): a pen stroke, an arrow or a text note. Positions are
+ * fractions of the photo's width and height (0 to 1, y down), so they stay put at any size.
+ */
+export type PhotoMark =
+  | { kind: 'pen'; points: [number, number][]; color: string; width: number }
+  | { kind: 'arrow'; from: [number, number]; to: [number, number]; color: string; width: number }
+  | { kind: 'text'; at: [number, number]; text: string; color: string; size: number };
+
+/**
+ * A photo attached to a markup (Capture): a site photo of the place the markup points at. The
+ * picture is kept as taken; marks drawn on it are kept separately so they can be changed later.
+ */
+export interface MarkupPhoto {
+  id: string;
+  /** The picture: a JPEG or PNG data URL. */
+  data: string;
+  /** File name it came from, or one made up for a camera shot. */
+  name: string;
+  /** Pixel size of the picture. */
+  width: number;
+  height: number;
+  author: string;
+  /** When it was added (ms since 1970). */
+  addedAt: number;
+  marks?: PhotoMark[];
+}
+
 /** Id of one of the document's statuses (see `MarkupStatusDef`); `none` means no status. */
 export type MarkupStatus = string;
 
@@ -578,6 +606,8 @@ export interface Markup {
    * shown in the markups list's Capture column and in reports.
    */
   capture?: string;
+  /** Capture: site photos attached to the markup, in order (saved in the markup's own data). */
+  photos?: MarkupPhoto[];
   /** Clockwise rotation in degrees about the centre of the markup's box (box-shaped types). */
   rotation?: number;
   /**
@@ -847,8 +877,17 @@ export function segmentCount(m: Pick<Markup, 'type' | 'points'>): number {
 }
 
 /** What a markup's measurement depends on besides its points. */
-export function measureProps(m: Pick<Markup, 'holes' | 'depth' | 'slope' | 'bulges' | 'holeBulges' | 'manual'>): MeasureProps {
-  return { holes: m.holes, depth: m.depth, slope: m.slope, ...(m.manual ? { manual: m.manual } : {}), ...(m.bulges?.some(Boolean) ? { bulges: m.bulges } : {}), ...(m.holeBulges ? { holeBulges: m.holeBulges } : {}) };
+export function measureProps(m: Pick<Markup, 'holes' | 'depth' | 'slope' | 'bulges' | 'holeBulges' | 'curves' | 'holeCurves' | 'manual'>): MeasureProps {
+  return {
+    holes: m.holes,
+    depth: m.depth,
+    slope: m.slope,
+    ...(m.manual ? { manual: m.manual } : {}),
+    ...(m.bulges?.some(Boolean) ? { bulges: m.bulges } : {}),
+    ...(m.holeBulges ? { holeBulges: m.holeBulges } : {}),
+    ...(m.curves?.some(Boolean) ? { curves: m.curves } : {}),
+    ...(m.holeCurves?.some((h) => h?.some(Boolean)) ? { holeCurves: m.holeCurves } : {}),
+  };
 }
 
 /** Bounds including stroke width and decorations (arrowheads, cloud bulges). */
