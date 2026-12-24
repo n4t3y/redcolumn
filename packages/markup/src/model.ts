@@ -283,6 +283,11 @@ export interface MarkupStyle {
   labelBackground?: string | null;
   /** Polylengths: label each segment's length as well as the total (default shown; false shows only the total). */
   showSegmentLabels?: boolean;
+  /**
+   * Polylengths and areas: draw the total (default shown; false shows only the segment or side lengths). The value is
+   * still the markup's measurement: lists, /Contents and exports keep it.
+   */
+  showTotalLabel?: boolean;
   /** Length dimensions: offset of the dimension line from the measured points, with extension lines. */
   leader?: number;
   /**
@@ -323,6 +328,34 @@ export interface Attachment {
   size: number;
   /** The file's bytes, base64 encoded. */
   data: string;
+}
+
+/**
+ * A mark drawn on a markup's photo (Capture): a pen stroke, an arrow or a text note. Positions are
+ * fractions of the photo's width and height (0 to 1, y down), so they stay put at any size.
+ */
+export type PhotoMark =
+  | { kind: 'pen'; points: [number, number][]; color: string; width: number }
+  | { kind: 'arrow'; from: [number, number]; to: [number, number]; color: string; width: number }
+  | { kind: 'text'; at: [number, number]; text: string; color: string; size: number };
+
+/**
+ * A photo attached to a markup (Capture): a site photo of the place the markup points at. The
+ * picture is kept as taken; marks drawn on it are kept separately so they can be changed later.
+ */
+export interface MarkupPhoto {
+  id: string;
+  /** The picture: a JPEG or PNG data URL. */
+  data: string;
+  /** File name it came from, or one made up for a camera shot. */
+  name: string;
+  /** Pixel size of the picture. */
+  width: number;
+  height: number;
+  author: string;
+  /** When it was added (ms since 1970). */
+  addedAt: number;
+  marks?: PhotoMark[];
 }
 
 /** Id of one of the document's statuses (see `MarkupStatusDef`); `none` means no status. */
@@ -400,6 +433,30 @@ export interface SignatureInfo {
   digest: string;
   /** Optional reason shown with the signature, e.g. "Approved for construction". */
   reason?: string;
+}
+
+/** One markup a linked field takes a value from, and which of its values. */
+export interface FieldLinkSource {
+  /** The other markup's id. */
+  id: string;
+  /** Which value: a markup list column's key, such as `measurement`, `length`, `area` or `custom:<column id>`. */
+  key: string;
+  /** For a custom column's value, the column's name: a file read again names its columns by name. */
+  column?: string;
+}
+
+/** A custom column field linked to other markups: it shows the total of their values. */
+export interface FieldLink {
+  /** The linked field's column name: a file read again names its columns by name. */
+  column?: string;
+  sources: FieldLinkSource[];
+  /**
+   * The value last written to the field from the link. A field that no longer holds it was
+   * changed elsewhere (in another PDF program), not by a linked markup.
+   */
+  value: string;
+  /** The field was changed elsewhere: it is not updated until the link is restored or dropped. */
+  broken?: true;
 }
 
 export interface Markup {
@@ -498,6 +555,11 @@ export interface Markup {
   label?: string;
   /** Values of the document's custom columns, keyed by column id. */
   fields?: Record<string, string>;
+  /**
+   * Custom column values worked out from other markups, keyed by column id (see `fieldLinks.ts`).
+   * The value itself stays in `fields`, so exports and other programs read a plain value.
+   */
+  fieldLinks?: Record<string, FieldLink>;
   /** Image drawn in the markup's box (images, signatures, other tools' attachments): a PNG or JPEG data URL. */
   image?: string;
   /**
@@ -544,6 +606,8 @@ export interface Markup {
    * shown in the markups list's Capture column and in reports.
    */
   capture?: string;
+  /** Capture: site photos attached to the markup, in order (saved in the markup's own data). */
+  photos?: MarkupPhoto[];
   /** Clockwise rotation in degrees about the centre of the markup's box (box-shaped types). */
   rotation?: number;
   /**
@@ -551,6 +615,12 @@ export interface Markup {
    * Bluebeam check mark that turned with its sheet). `rotation` would swing the points themselves.
    */
   markerRotation?: number;
+  /**
+   * Three-point arcs: how far the rotate grip has turned the arc, in degrees clockwise. Its points are
+   * stored turned, as drawn; this only keeps the grip and selection box where the turn left them (it is
+   * the frame `rotationCentre` and `rotateHandle` measure the arc in).
+   */
+  pointsTurn?: number;
   /** File Attachment markups: the embedded file. */
   attachment?: Attachment;
   /**
@@ -807,8 +877,17 @@ export function segmentCount(m: Pick<Markup, 'type' | 'points'>): number {
 }
 
 /** What a markup's measurement depends on besides its points. */
-export function measureProps(m: Pick<Markup, 'holes' | 'depth' | 'slope' | 'bulges' | 'holeBulges' | 'manual'>): MeasureProps {
-  return { holes: m.holes, depth: m.depth, slope: m.slope, ...(m.manual ? { manual: m.manual } : {}), ...(m.bulges?.some(Boolean) ? { bulges: m.bulges } : {}), ...(m.holeBulges ? { holeBulges: m.holeBulges } : {}) };
+export function measureProps(m: Pick<Markup, 'holes' | 'depth' | 'slope' | 'bulges' | 'holeBulges' | 'curves' | 'holeCurves' | 'manual'>): MeasureProps {
+  return {
+    holes: m.holes,
+    depth: m.depth,
+    slope: m.slope,
+    ...(m.manual ? { manual: m.manual } : {}),
+    ...(m.bulges?.some(Boolean) ? { bulges: m.bulges } : {}),
+    ...(m.holeBulges ? { holeBulges: m.holeBulges } : {}),
+    ...(m.curves?.some(Boolean) ? { curves: m.curves } : {}),
+    ...(m.holeCurves?.some((h) => h?.some(Boolean)) ? { holeCurves: m.holeCurves } : {}),
+  };
 }
 
 /** Bounds including stroke width and decorations (arrowheads, cloud bulges). */
@@ -824,23 +903,45 @@ export function markupBounds(m: Markup): Rect {
 /** Types that can be turned to any angle (Rotate): box-shaped markups, and an elliptical arc (its ellipse's box). */
 export const ROTATABLE: ReadonlySet<MarkupType> = new Set<MarkupType>(['rect', 'ellipse', 'ellipticalArc', 'cloud', 'text', 'typewriter', 'image', 'signature', 'stamp', 'flagLabel', 'flowShape', 'callout', 'legend']);
 
-/** The point a markup turns about: the centre of its box. */
-export function rotationCentre(m: Pick<Markup, 'type' | 'points'>): Point {
+/**
+ * The point a markup turns about: the centre of its box. A turned three-point arc's box is its points'
+ * box in its own turned frame (`pointsTurn`), so turning it again keeps the same middle.
+ */
+export function rotationCentre(m: Pick<Markup, 'type' | 'points'> & Partial<Pick<Markup, 'pointsTurn'>>): Point {
+  const turn = TURNED_BY_POINTS.has(m.type) ? (m.pointsTurn ?? 0) : 0;
+  if (turn) {
+    const origin: Point = [0, 0];
+    const b = boundsOf(m.points.map((p) => rotatePoint(p, origin, -turn)));
+    return rotatePoint([b.x + b.w / 2, b.y + b.h / 2], origin, turn);
+  }
   const b = contentBox(m);
   return [b.x + b.w / 2, b.y + b.h / 2];
 }
 
 /**
  * Types the rotate grip turns by moving their points (a three-point arc is its points, with no box to
- * turn): `turnedPoints` gives them where the grip leaves them, unturned.
+ * turn): `turnedPoints` gives them where the grip leaves them, unturned, with the turn kept in `pointsTurn`.
  */
 export const TURNED_BY_POINTS: ReadonlySet<MarkupType> = new Set<MarkupType>(['arc']);
 
-/** A markup's points turned `degrees` clockwise about its middle, as the rotate grip leaves a `TURNED_BY_POINTS` type. */
-export function turnedPoints(m: Pick<Markup, 'type' | 'points'>, degrees: number): Pick<Markup, 'points' | 'rotation'> {
+/**
+ * A `TURNED_BY_POINTS` markup as the rotate grip leaves it at `degrees` clockwise: its points turned
+ * about its middle from its present turn (`pointsTurn`) to `degrees`, which it keeps as its new turn.
+ */
+export function turnedPoints(m: Pick<Markup, 'type' | 'points' | 'pointsTurn'>, degrees: number): Pick<Markup, 'points' | 'rotation' | 'pointsTurn'> {
   const c = rotationCentre(m);
   const tidy = (v: number) => Math.round(v * 1e6) / 1e6 + 0;
-  return { points: m.points.map((p) => rotatePoint(p, c, degrees)).map(([x, y]) => [tidy(x), tidy(y)] as Point), rotation: undefined };
+  const by = degrees - (m.pointsTurn ?? 0);
+  const turn = tidy((((degrees % 360) + 360) % 360));
+  return { points: m.points.map((p) => rotatePoint(p, c, by)).map(([x, y]) => [tidy(x), tidy(y)] as Point), rotation: undefined, pointsTurn: turn || undefined };
+}
+
+/** A `TURNED_BY_POINTS` markup's points in its own frame: turned back by its `pointsTurn` about its middle. */
+export function pointsInOwnFrame(m: Pick<Markup, 'type' | 'points' | 'pointsTurn'>): Point[] {
+  const turn = TURNED_BY_POINTS.has(m.type) ? (m.pointsTurn ?? 0) : 0;
+  if (!turn) return [...m.points];
+  const c = rotationCentre(m);
+  return m.points.map((p) => rotatePoint(p, c, -turn));
 }
 
 /** `p` turned `degrees` clockwise (page space is y down) about `c`. */

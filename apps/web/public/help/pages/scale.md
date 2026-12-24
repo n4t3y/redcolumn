@@ -37,6 +37,10 @@ Changing the units rewords the page's scale in the new units. The real size of e
 
 > **Tip:** Not sure the drawing is printed to scale (for example a PDF of a scan)? [Calibrate](#calibrate) instead. It works out the scale from a dimension you know.
 
+## Scales in saved PDFs
+
+A saved PDF records each page's scale the way Bluebeam® Revu® does, so Revu treats the page as already scaled and doesn't ask for a scale. Measurements (lengths, polylengths, perimeters, areas, volumes, diameters, radii and angles) are saved with their label settings, and volumes with their depth, so their values stay right when Revu recalculates them.
+
 ## Other ways
 
 - **Different scales in parts of one page** (a detail at a larger scale): see [Viewports](#viewports).

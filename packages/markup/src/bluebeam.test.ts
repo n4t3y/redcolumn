@@ -267,6 +267,7 @@ test('a page scale saved with no measurements on the page keeps its area and vol
   assert.equal(back.unit, 'mm');
   // Nothing on the page to say otherwise, so the scale's own m² and m³ stand (not mm², mm³).
   assert.equal(back.areaUnit, 'm');
+  // volumeUnit is left unset on import; volumes follow areaUnit, so this is 'm' too.
   assert.equal(back.volumeUnit ?? back.areaUnit, 'm');
 });
 
@@ -646,6 +647,22 @@ test('a default style\'s margin reads as the text inset in points', () => {
   assert.equal(parseDefaultStyle('font: Helvetica 12pt; text-align:left; margin:3pt; line-height:13.8pt').textMargin, 4);
   assert.equal(parseDefaultStyle('font: Helvetica 12pt; margin:4px').textMargin, 4);
   assert.equal(parseDefaultStyle('font: Helvetica 12pt').textMargin, undefined);
+});
+
+test('a /Measure with /X in feet and /D in feet and inches reads as feet-inches', () => {
+  const s = scaleFromMeasure({
+    R: "0.25 in = 1 ft' in\"",
+    X: [{ U: "'", C: 0.05555556, D: 4 }],
+    D: [
+      { U: "'", C: 1, D: 4 },
+      { U: '"', C: 12, D: 4 },
+    ],
+  });
+  assert.ok(s);
+  assert.equal(s.unit, 'ft');
+  assert.equal(s.feetInches, true);
+  assert.equal(s.precision, 4);
+  assert.equal(s.ownUnits, true);
 });
 
 test('a newer importer refreshes other tools\' markups that were not edited, and leaves edited and deleted ones', async () => {
