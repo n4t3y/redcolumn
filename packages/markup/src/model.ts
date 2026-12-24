@@ -283,6 +283,11 @@ export interface MarkupStyle {
   labelBackground?: string | null;
   /** Polylengths: label each segment's length as well as the total (default shown; false shows only the total). */
   showSegmentLabels?: boolean;
+  /**
+   * Polylengths and areas: draw the total (default shown; false shows only the segment or side lengths). The value is
+   * still the markup's measurement: lists, /Contents and exports keep it.
+   */
+  showTotalLabel?: boolean;
   /** Length dimensions: offset of the dimension line from the measured points, with extension lines. */
   leader?: number;
   /**
@@ -872,8 +877,17 @@ export function segmentCount(m: Pick<Markup, 'type' | 'points'>): number {
 }
 
 /** What a markup's measurement depends on besides its points. */
-export function measureProps(m: Pick<Markup, 'holes' | 'depth' | 'slope' | 'bulges' | 'holeBulges' | 'manual'>): MeasureProps {
-  return { holes: m.holes, depth: m.depth, slope: m.slope, ...(m.manual ? { manual: m.manual } : {}), ...(m.bulges?.some(Boolean) ? { bulges: m.bulges } : {}), ...(m.holeBulges ? { holeBulges: m.holeBulges } : {}) };
+export function measureProps(m: Pick<Markup, 'holes' | 'depth' | 'slope' | 'bulges' | 'holeBulges' | 'curves' | 'holeCurves' | 'manual'>): MeasureProps {
+  return {
+    holes: m.holes,
+    depth: m.depth,
+    slope: m.slope,
+    ...(m.manual ? { manual: m.manual } : {}),
+    ...(m.bulges?.some(Boolean) ? { bulges: m.bulges } : {}),
+    ...(m.holeBulges ? { holeBulges: m.holeBulges } : {}),
+    ...(m.curves?.some(Boolean) ? { curves: m.curves } : {}),
+    ...(m.holeCurves?.some((h) => h?.some(Boolean)) ? { holeCurves: m.holeCurves } : {}),
+  };
 }
 
 /** Bounds including stroke width and decorations (arrowheads, cloud bulges). */
