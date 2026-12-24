@@ -58,6 +58,7 @@ export const MARKUP_FIELD_GROUPS = {
   curves: 'geometry',
   rotation: 'geometry',
   markerRotation: 'geometry',
+  pointsTurn: 'geometry',
   depth: 'geometry',
   connect: 'geometry',
 
@@ -77,6 +78,7 @@ export const MARKUP_FIELD_GROUPS = {
   assemblyInputs: 'assembly',
 
   fields: 'fields',
+  fieldLinks: 'prop',
 
   comment: 'prop',
   subject: 'prop',
@@ -97,6 +99,7 @@ export const MARKUP_FIELD_GROUPS = {
   takeoffApproval: 'prop',
   ai: 'prop',
   capture: 'prop',
+  photos: 'prop',
   attachment: 'prop',
   popup: 'prop',
 
