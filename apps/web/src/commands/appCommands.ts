@@ -209,6 +209,8 @@ export interface CommandActions {
   archivePdfA: () => void;
   autoFields: () => void;
   batch: (kind: BatchKind) => void;
+  /** Bulk › Sequences: Bulk commands chained, saved and run on many files. */
+  sequences: () => void;
   slipSheet: () => void;
   /** What is still open on each sheet, and the revision each comment was raised on. */
   closeOut: () => void;
@@ -388,9 +390,11 @@ export interface CommandState {
   openTabCount: number;
   /** Whether there is a recently closed tab that can be reopened. */
   hasClosedTabs?: boolean;
-  leftTab: string;
-  rightTab: string;
+  leftTab: string | null;
+  rightTab: string | null;
   bottomTab: string;
+  /** Panels drawn in a stack below a side's main panel. */
+  stackedTabs?: readonly string[];
   /** The shape the Flowchart Shape tool draws, and how connectors bend. */
   flowShape: FlowShapeKind;
   connectorRoute: 'elbow' | 'straight';
@@ -458,7 +462,7 @@ export function buildCommands(a: CommandActions, s: CommandState): Command[] {
   const sel = s.selectionCount > 0;
   // Locked markups in the selection are skipped, not a reason to refuse.
   const nudgeable = sel && s.editable;
-  const sidePanelOpen = (id: string) => (s.showLeft && s.leftTab === id) || (s.showRight && s.rightTab === id) || (s.showBottom && s.bottomTab === id);
+  const sidePanelOpen = (id: string) => (s.showLeft && s.leftTab === id) || (s.showRight && s.rightTab === id) || (s.showBottom && s.bottomTab === id) || !!s.stackedTabs?.includes(id);
   const cmd = (id: string, category: CommandCategory, label: string, run: () => void, enabled = true, checked?: boolean): Command => ({
     id,
     category,
@@ -651,6 +655,7 @@ export function buildCommands(a: CommandActions, s: CommandState): Command[] {
     cmd('document.revisions', 'Document', msg('Revisions…'), a.revisions, doc),
     cmd('document.closeOut', 'Document', msg('Close-out…'), a.closeOut, doc),
     ...BATCH_KINDS.map((k) => cmd(`batch.${k}`, 'Bulk', `${batchLabel(k)}…`, () => a.batch(k), s.libraryCount > 0)),
+    cmd('batch.sequences', 'Bulk', msg('Sequences…'), a.sequences, s.libraryCount > 0),
     cmd('document.security', 'Document', msg('Security…'), a.security, doc && s.canSaveCopy),
     cmd('document.pdfa', 'Document', msg('Archive as PDF/A…'), a.archivePdfA, doc && s.canSaveCopy),
     cmd('document.compare', 'Document', msg('Compare Documents…'), a.compare, true),
